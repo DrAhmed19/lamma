@@ -118,9 +118,11 @@ jobs:
           npx --yes wrangler@4 pages project create lamma --production-branch=main 2>&1 | tail -3 || true
           npx --yes wrangler@4 pages deploy build/web --project-name=lamma --branch=main --commit-dirty=true
 
+  # الـAPK بس لمّن صاحب المشروع يگول «ارفع على التطبيق»: رسالة الرفعة بيها [apk] (أو تشغيل يدوي).
+  # يتبنى من نفس الكود اللي انبنى منه الويب (رفعة فاضية بدون تعديل)، فالتصميم طبق الأصل.
   apk:
     needs: server
-    if: always()
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
