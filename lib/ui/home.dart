@@ -146,11 +146,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
                       sliver: SliverGrid(
+                        // بطاقات كبيرة: عمودين بالتلفون، وأكثر بالشاشات الأعرض
                         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 135,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 0.8,
+                          maxCrossAxisExtent: 230,
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 14,
+                          childAspectRatio: 0.78,
                         ),
                         delegate: SliverChildBuilderDelegate(
                           (context, i) => _GameCard(game: games[i], index: i, onTap: () => _open(games[i])),
@@ -344,6 +345,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 /// الألعاب الجديدة (شريط «جديد» على أيقونتها بالرئيسية)
 const kNewGames = {'domino', 'spy'};
 
+/// بطاقة لعبة كبيرة بلون اللعبة: الصورة تملي البطاقة، والاسم وعدد اللاعبين بشريط تحت.
+/// الحركة: تنطّ مرة وحدة من تظهر (بالتدريج)، وتنضغط من تلمسها. بدون حركة دائمة (تتعب العين).
 class _GameCard extends StatelessWidget {
   const _GameCard({required this.game, required this.index, required this.onTap});
   final GameInfo game;
@@ -352,66 +355,107 @@ class _GameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c1 = game.colors[1];
+    final c0 = game.colors[0], c1 = game.colors[1];
+    final dark = darken(c0, 0.32);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 380 + index * 70),
-      curve: Curves.easeOutCubic,
+      duration: Duration(milliseconds: 520 + (index % 8) * 60),
+      curve: Curves.easeOutBack,
       builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child),
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.scale(scale: 0.82 + 0.18 * t, child: child),
       ),
       child: Pressable(
         onTap: onTap,
-        child: Column(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Center(
-                  child: Idle(
-                    phase: index * 0.37,
-                    child: AspectRatio(
-                    aspectRatio: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
-                        boxShadow: [
-                          BoxShadow(color: darken(c1, 0.25), offset: const Offset(0, 6)),
-                          const BoxShadow(color: Color(0x1E1E325A), blurRadius: 18, offset: Offset(0, 12))
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
-                        child: Stack(children: [
-                          Positioned.fill(child: GameArt(game.id, fallback: game.icon, radius: 28)),
-                          // شريط «جديد» بالزاوية (مثل النموذج)
-                          if (kNewGames.contains(game.id))
-                            Positioned(
-                              top: 14,
-                              left: -34,
-                              child: Transform.rotate(
-                                angle: -0.72,
-                                child: Container(
-                                  width: 120,
-                                  padding: const EdgeInsets.symmetric(vertical: 2),
-                                  color: const Color(0xFFFFB928),
-                                  child: Text('جديد', textAlign: TextAlign.center, style: display(13, shadows: const [Shadow(color: Color(0x40000000), offset: Offset(0, 1))])),
-                                ),
-                              ),
-                            ),
-                        ]),
+        scale: 0.93,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 7),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(color: dark, offset: const Offset(0, 7)),
+                BoxShadow(color: alpha(c1, 0.35), blurRadius: 20, offset: const Offset(0, 14)),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: Stack(children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighten(c0, 0.12), c0]),
+                    ),
+                  ),
+                ),
+                // الصورة كبيرة فوق
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  bottom: 58,
+                  child: GameArt(game.id, fallback: game.icon, radius: 0),
+                ),
+                // لمعة خفيفة فوق
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 40,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [alpha(Colors.white, 0.22), alpha(Colors.white, 0)]),
+                    ),
+                  ),
+                ),
+                // الشريط: الاسم وعدد اللاعبين
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 62,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [darken(c0, 0.06), darken(c0, 0.2)]),
+                      border: Border(top: BorderSide(color: alpha(Colors.white, 0.25), width: 1.5)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(game.title, maxLines: 1, style: display(22, shadows: [Shadow(color: alpha(Colors.black, 0.35), offset: const Offset(0, 2))])),
+                        ),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.people_alt_rounded, size: 14, color: alpha(Colors.white, 0.85)),
+                            const SizedBox(width: 4),
+                            Text(game.playersLabel, maxLines: 1, style: body(12, weight: FontWeight.w800, color: alpha(Colors.white, 0.9))),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+                // شريط «جديد» بالزاوية
+                if (kNewGames.contains(game.id))
+                  Positioned(
+                    top: 16,
+                    left: -32,
+                    child: Transform.rotate(
+                      angle: -0.72,
+                      child: Container(
+                        width: 120,
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        color: const Color(0xFFFFB928),
+                        child: Text('جديد', textAlign: TextAlign.center, style: display(14, shadows: const [Shadow(color: Color(0x40000000), offset: Offset(0, 1))])),
                       ),
                     ),
                   ),
-                  ),
-                ),
-              ),
+              ]),
             ),
-            const SizedBox(height: 4),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(game.title, maxLines: 1, style: display(18, color: L.ink))),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(game.playersLabel, maxLines: 1, style: body(11.5, weight: FontWeight.w800, color: L.muted))),
-          ],
+          ),
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../games/registry.dart';
+import '../core/profile.dart';
 import 'art.dart';
 import 'kit.dart';
 import 'theme.dart';
@@ -16,9 +17,9 @@ class _Opt {
   final List<bool> bots;
 }
 
-/// شاشة البداية «على هذا الجهاز» للألعاب اللي بيها مستويات وكمبيوتر، حسب النموذج:
-/// سؤال واحد بكل شاشة: «كم شخص على هذا الهاتف؟» ← «ضد منو تلعب؟ / شلون تلعبون؟» (خيارات جاهزة)
-/// ← المستوى (وجه الكمبيوتر والشريط) و«العب». إذا الجواب واحد، الخطوة تنعبر وحدها.
+/// شاشة البداية «على هذا الجهاز» للألعاب اللي بيها مستويات وكمبيوتر: شاشة وحدة بس
+/// (قرار صاحب المشروع: الصفحات الكثيرة تدوّخ). كم شخص ← الطريقة (تبين بس إذا أكثر من وحدة)
+/// ← الصعوبة ← «العب». آخر اختيار ينحفظ (`Profile.setupMem`).
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key, required this.game});
   final GameInfo game;
@@ -28,39 +29,42 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupState extends State<SetupScreen> {
-  /// آخر مستوى لكل لعبة (طول ما التطبيق مفتوح)
-  static final Map<String, int> _memory = {};
-
-  late int level;
-
-  /// 0 = كم شخص، 1 = شلون تلعبون، 2 = المستوى
-  int step = 0;
   int humans = 1;
-  List<_Opt> opts = const [];
-
-  /// المقاعد: true = كمبيوتر
-  List<bool> bots = const [false, true];
+  int optIdx = 0;
+  int level = 1;
 
   GameInfo get g => widget.game;
 
   @override
   void initState() {
     super.initState();
-    level = _memory[g.id] ?? 1;
+    // آخر اختيار ينحفظ، فالمرة الجاية «العب» مباشرة
+    final mem = Profile.I.setupMem[g.id];
+    if (mem != null && mem.length == 3) {
+      if (mem[0] >= 1 && mem[0] <= maxHumans && _options(mem[0]).isNotEmpty) humans = mem[0];
+      optIdx = mem[1];
+      level = mem[2].clamp(0, 2);
+    }
+    if (_options(humans).isEmpty) humans = [for (var h = 1; h <= maxHumans; h++) if (_options(h).isNotEmpty) h].first;
+    optIdx = optIdx.clamp(0, _options(humans).length - 1);
   }
 
   int get maxHumans => g.maxPlayers < 4 ? g.maxPlayers : 4;
   bool get fourTeams => g.teamsAt.contains(4) && g.fits(4);
 
-  /// الخيارات الجاهزة حسب عدد الأشخاص (مثل النموذج)
+  List<_Opt> get opts => _options(humans);
+  List<bool> get bots => opts[optIdx.clamp(0, opts.length - 1)].bots;
+  bool get hasBots => bots.contains(true);
+
+  /// الطرق الجاهزة حسب عدد الأشخاص
   List<_Opt> _options(int h) {
     final o = <_Opt>[];
     if (h == 1) {
       if (g.fits(2)) o.add(const _Opt('ضد الكمبيوتر', 'وجهًا لوجه', [false, true]));
       if (fourTeams) {
-        o.add(const _Opt('أنا وكمبيوتر ضد كمبيوترين', 'أربعة، فريقان', [false, true, true, true]));
+        o.add(const _Opt('أنا وكمبيوتر ضد كمبيوترين', 'فريقان', [false, true, true, true]));
       } else if (g.maxPlayers > 2 && g.fits(g.maxPlayers)) {
-        o.add(_Opt('ضد كمبيوترات أكثر', 'حتى ${g.maxPlayers} لاعبين', [false, for (var i = 1; i < g.maxPlayers; i++) true]));
+        o.add(_Opt('ضد ${g.maxPlayers - 1} كمبيوتر', '${g.maxPlayers} لاعبين', [false, for (var i = 1; i < g.maxPlayers; i++) true]));
       }
     } else {
       if (g.fits(h)) o.add(_Opt('بينكم فقط', h == 2 ? 'واحد ضد واحد' : '$h لاعبين', List.filled(h, false)));
@@ -69,49 +73,29 @@ class _SetupState extends State<SetupScreen> {
         o.add(const _Opt('أنتما فريق', 'ضد كمبيوترين', [false, true, false, true]));
         o.add(const _Opt('كل واحد معه كمبيوتر', 'اثنان ضد اثنين', [false, false, true, true]));
       } else if (h == 3 && fourTeams) {
-        o.add(const _Opt('مع كمبيوتر واحد', 'أربعة، فريقان', [false, false, false, true]));
+        o.add(const _Opt('مع كمبيوتر', 'فريقان', [false, false, false, true]));
       } else if (h < g.maxPlayers && g.fits(h + 1)) {
-        o.add(_Opt('نضيف كمبيوتر', '${h + 1} لاعبين', [...List.filled(h, false), true]));
+        o.add(_Opt('مع كمبيوتر', '${h + 1} لاعبين', [...List.filled(h, false), true]));
       }
     }
     return o;
   }
 
   void _pickHumans(int h) {
-    final o = _options(h);
-    if (o.isEmpty) return;
+    if (_options(h).isEmpty) return;
     setState(() {
       humans = h;
-      opts = o;
-      if (o.length == 1) {
-        bots = o.first.bots;
-        step = 2;
-      } else {
-        step = 1;
-      }
+      optIdx = 0;
     });
   }
 
-  void _pickOpt(_Opt o) => setState(() {
-        bots = o.bots;
-        step = 2;
-      });
-
-  void _back() {
-    if (step == 0) {
-      Navigator.pop(context);
-    } else {
-      setState(() => step = step == 2 && opts.length > 1 ? 1 : 0);
-    }
-  }
-
   void _play() {
-    _memory[g.id] = level;
-    final nav = Navigator.of(context);
-    nav.pushReplacement(PageRouteBuilder(
+    Profile.I.rememberSetup(g.id, [humans, optIdx, level]);
+    final b = List.of(bots);
+    Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 380),
       reverseTransitionDuration: const Duration(milliseconds: 260),
-      pageBuilder: (_, __, ___) => g.play!(level, List.of(bots)),
+      pageBuilder: (_, __, ___) => g.play!(level, b),
       transitionsBuilder: (_, anim, __, child) {
         final t = Curves.easeOutCubic.transform(anim.value);
         return Opacity(opacity: t, child: Transform.scale(scale: 1.06 - 0.06 * t, child: child));
@@ -157,160 +141,220 @@ class _SetupState extends State<SetupScreen> {
     );
   }
 
-  String get _question => switch (step) {
-        0 => 'كم شخص على هذا الهاتف؟',
-        1 => humans == 1 ? 'ضد من تلعب؟' : 'كيف تلعبون؟',
-        _ => g.title,
-      };
-
+  /// شاشة وحدة: كم شخص (أزرار كبيرة) ← الطريقة إذا أكثر من وحدة ← الصعوبة إذا بيها كمبيوتر ← «العب»
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        backgroundColor: L.sky,
-        body: Stack(children: [
-          // عالم اللعبة: لون اللعبة من فوق وحافة منحنية
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 290,
-            child: ClipRRect(
-              borderRadius: BorderRadius.vertical(bottom: Radius.elliptical(MediaQuery.sizeOf(context).width, 70)),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [lighten(g.colors[0], 0.15), g.colors[0]]),
-                ),
-                // نقشة: صورة اللعبة مكررة بشفافية ومايلة (مثل النموذج)
-                child: RepaintBoundary(child: GamePattern(id: g.id, fallback: g.icon)),
+    final col = kLevelColors[level];
+    return Scaffold(
+      backgroundColor: L.sky,
+      body: Stack(children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 230,
+          child: ClipRRect(
+            borderRadius: BorderRadius.vertical(bottom: Radius.elliptical(MediaQuery.sizeOf(context).width, 60)),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [lighten(g.colors[0], 0.15), g.colors[0]]),
               ),
+              child: RepaintBoundary(child: GamePattern(id: g.id, fallback: g.icon)),
             ),
           ),
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-                      child: Row(
-                        children: [
-                          _round(Icons.arrow_forward_rounded, _back),
-                          Expanded(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(_question, textAlign: TextAlign.center, style: display(28, shadows: const [Shadow(color: Color(0x33000000), offset: Offset(0, 3))])),
-                            ),
-                          ),
-                          _round(Icons.question_mark_rounded, _help),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // شريط الخطوات (3)
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      for (var i = 0; i < 3; i++)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          width: 24,
-                          height: 7,
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          decoration: BoxDecoration(color: alpha(Colors.white, i <= step ? 1 : 0.45), borderRadius: BorderRadius.circular(4)),
-                        ),
-                    ]),
-                    Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
-                        child: KeyedSubtree(
-                          key: ValueKey('$step-$humans'),
-                          child: step == 0 ? _humansStep() : (step == 1 ? _optsStep() : _levelStep()),
-                        ),
-                      ),
-                    ),
-                  ],
+        ),
+        SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                  child: Row(children: [
+                    _round(Icons.arrow_forward_rounded, () => Navigator.pop(context)),
+                    const Spacer(),
+                    _round(Icons.question_mark_rounded, _help),
+                  ]),
                 ),
-              ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                    child: Column(children: [
+                      _Pop(child: GameArt(g.id, fallback: g.icon, size: 104, radius: 28)),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(g.title, style: display(34, shadows: const [Shadow(color: Color(0x33000000), offset: Offset(0, 3))])),
+                      ),
+                      const SizedBox(height: 18),
+                      _card(
+                        'كم شخص يلعب؟',
+                        Row(children: [
+                          for (var h = 1; h <= maxHumans; h++)
+                            if (_options(h).isNotEmpty)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  child: _humanBtn(h),
+                                ),
+                              ),
+                        ]),
+                      ),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: opts.length > 1
+                            ? _card(
+                                humans == 1 ? 'ضد من؟' : 'كيف تلعبون؟',
+                                Column(children: [
+                                  for (var i = 0; i < opts.length; i++)
+                                    Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : 8), child: _optBtn(i)),
+                                ]),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                      _card(
+                        'الصعوبة',
+                        Column(children: [
+                          Row(children: [
+                            for (var i = 0; i < 3; i++)
+                              Expanded(
+                                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _levelBtn(i)),
+                              ),
+                          ]),
+                          const SizedBox(height: 8),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Text(g.levels![level], key: ValueKey(level), textAlign: TextAlign.center, style: body(13.5, weight: FontWeight.w700, color: L.muted)),
+                          ),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Chunky(
+                      color: hasBots ? col : const Color(0xFF2BD47A),
+                      onTap: _play,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 34),
+                        const SizedBox(width: 6),
+                        Text('العب', style: display(32, shadows: const [Shadow(color: Color(0x40000000), offset: Offset(0, 2))])),
+                      ]),
+                    ),
+                  ),
+                ),
+              ]),
             ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _card(String title, Widget child) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [BoxShadow(color: L.sky2, offset: Offset(0, 5)), BoxShadow(color: Color(0x141E325A), blurRadius: 18, offset: Offset(0, 10))],
+        ),
+        child: Column(children: [
+          Text(title, style: display(20, color: L.ink)),
+          const SizedBox(height: 10),
+          child,
+        ]),
+      );
+
+  /// زر عدد الأشخاص: رقم كبير وأشخاص صغار بألوان المقاعد
+  Widget _humanBtn(int h) {
+    final sel = h == humans;
+    final c = C.players[h - 1];
+    return Pressable(
+      onTap: () => _pickHumans(h),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        height: 84,
+        margin: EdgeInsets.only(top: sel ? 0 : 4, bottom: sel ? 4 : 0),
+        decoration: BoxDecoration(
+          color: sel ? c : const Color(0xFFF1F5FA),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: sel ? darken(c, 0.2) : const Color(0xFFDCE4EE), width: 2),
+          boxShadow: [BoxShadow(color: sel ? darken(c, 0.3) : const Color(0xFFDCE4EE), offset: Offset(0, sel ? 4 : 2))],
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text('$h', style: display(34, color: sel ? Colors.white : L.ink)),
+          FittedBox(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var k = 0; k < h; k++) Icon(Icons.person_rounded, size: 18, color: sel ? Colors.white : C.players[k]),
+            ]),
           ),
         ]),
       ),
     );
   }
 
-  /// الخطوة 1: أزرار كبيرة 1..4 بألوان المقاعد ويا أشخاص صغار
-  Widget _humansStep() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 40, 18, 16),
-      child: Column(
-        children: [
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 14,
-            crossAxisSpacing: 14,
-            childAspectRatio: 1.15,
-            children: [
-              for (var h = 1; h <= maxHumans; h++)
-                if (_options(h).isNotEmpty)
-                  Chunky(
-                    color: C.players[h - 1],
-                    radius: 26,
-                    onTap: () => _pickHumans(h),
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('$h', style: display(54, shadows: const [Shadow(color: Color(0x33000000), offset: Offset(0, 3))])),
-                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          for (var k = 0; k < h; k++) const Icon(Icons.person_rounded, color: Colors.white, size: 24),
-                        ]),
-                      ],
-                    ),
-                  ),
-            ],
+  Widget _optBtn(int i) {
+    final sel = i == optIdx.clamp(0, opts.length - 1);
+    final o = opts[i];
+    const blue = Color(0xFF2E9BF0);
+    return Pressable(
+      onTap: () => setState(() => optIdx = i),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: sel ? alpha(blue, 0.12) : const Color(0xFFF6F8FB),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: sel ? blue : const Color(0xFFDCE4EE), width: sel ? 2.5 : 1.5),
+        ),
+        child: Row(children: [
+          Icon(sel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: sel ? blue : const Color(0xFFB4C0CF)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(o.title, style: body(15.5, weight: FontWeight.w900, color: L.ink)),
+              Text(o.sub, style: body(12.5, weight: FontWeight.w700, color: L.muted)),
+            ]),
           ),
-          const SizedBox(height: 16),
-          Text('الكمبيوتر يكمّل الباقي إذا أردت', textAlign: TextAlign.center, style: body(14, weight: FontWeight.w800, color: L.muted)),
-        ],
+          _preview(o.bots),
+        ]),
       ),
     );
   }
 
-  /// الخطوة 2: خيارات جاهزة عريضة ويا صور مصغّرة (أشخاص + كمبيوترات)
-  Widget _optsStep() {
-    const cols = [Color(0xFF3DB56E), Color(0xFF2E9BF0), Color(0xFF9B5DE5)];
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 40, 18, 16),
-      child: Column(
-        children: [
-          for (var i = 0; i < opts.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Chunky(
-                color: cols[i % cols.length],
-                onTap: () => _pickOpt(opts[i]),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(opts[i].title, style: display(22, shadows: const [Shadow(color: Color(0x33000000), offset: Offset(0, 2))])),
-                        Text(opts[i].sub, style: body(13, weight: FontWeight.w800, color: alpha(Colors.white, 0.92))),
-                      ]),
-                    ),
-                    const SizedBox(width: 8),
-                    _preview(opts[i].bots),
-                  ],
-                ),
-              ),
-            ),
-        ],
+  /// زر الصعوبة: وجه الكمبيوتر صغير يتغير (مبتسم ← جدّي ← معصّب)
+  Widget _levelBtn(int i) {
+    final sel = i == level;
+    final c = kLevelColors[i];
+    return Pressable(
+      onTap: () => setState(() => level = i),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        height: 92,
+        margin: EdgeInsets.only(top: sel ? 0 : 4, bottom: sel ? 4 : 0),
+        decoration: BoxDecoration(
+          color: sel ? c : const Color(0xFFF1F5FA),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: sel ? darken(c, 0.2) : const Color(0xFFDCE4EE), width: 2),
+          boxShadow: [BoxShadow(color: sel ? darken(c, 0.3) : const Color(0xFFDCE4EE), offset: Offset(0, sel ? 4 : 2))],
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            child: Padding(padding: const EdgeInsets.all(4), child: CustomPaint(painter: BotFace(i.toDouble()))),
+          ),
+          const SizedBox(height: 4),
+          Text(kLevelNames[i], style: body(15, weight: FontWeight.w900, color: sel ? Colors.white : L.ink)),
+        ]),
       ),
     );
   }
@@ -318,127 +362,19 @@ class _SetupState extends State<SetupScreen> {
   /// صور مصغّرة: الأشخاص بألوان مقاعدهم، و«+» والكمبيوترات
   Widget _preview(List<bool> b) {
     Widget dot(Color c, IconData i) => Container(
-          width: 30,
-          height: 30,
-          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-          decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: alpha(Colors.white, 0.8), width: 2)),
-          child: Icon(i, size: 17, color: Colors.white),
+          width: 26,
+          height: 26,
+          margin: const EdgeInsets.symmetric(horizontal: 1),
+          decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+          child: Icon(i, size: 15, color: Colors.white),
         );
     final hs = [for (var i = 0; i < b.length; i++) if (!b[i]) dot(C.players[i], Icons.person_rounded)];
     final bs = [for (var i = 0; i < b.length; i++) if (b[i]) dot(const Color(0xFF8FA0BD), Icons.smart_toy_rounded)];
     return Row(mainAxisSize: MainAxisSize.min, children: [
       ...hs,
-      if (bs.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Text('+', style: display(18))),
+      if (bs.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Text('+', style: display(16, color: L.muted))),
       ...bs,
     ]);
-  }
-
-  /// الخطوة 3: المستوى (وجه الكمبيوتر يتغير) و«العب»
-  Widget _levelStep() {
-    final col = kLevelColors[level];
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
-            child: Column(
-              children: [
-                // وجه الكمبيوتر يتغير ويا المستوى
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: level.toDouble()),
-                  duration: const Duration(milliseconds: 380),
-                  curve: Curves.easeOutBack,
-                  builder: (context, v, _) => Container(
-                    width: 150,
-                    height: 150,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: L.sky2, offset: Offset(0, 7)), BoxShadow(color: Color(0x1F1E325A), blurRadius: 22, offset: Offset(0, 14))]),
-                    child: SizedBox(width: 118, height: 118, child: CustomPaint(painter: BotFace(v))),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: Text(kLevelNames[level], key: ValueKey(level), style: display(34, color: col)),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(32), boxShadow: const [BoxShadow(color: L.sky2, offset: Offset(0, 4))]),
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: col,
-                      inactiveTrackColor: const Color(0xFFCBD5E2),
-                      thumbColor: col,
-                      overlayColor: alpha(col, 0.2),
-                      trackHeight: 8,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 14),
-                      activeTickMarkColor: Colors.transparent,
-                      inactiveTickMarkColor: Colors.transparent,
-                    ),
-                    child: Slider(
-                      value: level.toDouble(),
-                      min: 0,
-                      max: 2,
-                      divisions: 2,
-                      onChanged: (v) => setState(() => level = v.round()),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => level = i),
-                          child: Text(kLevelNames[i],
-                              textAlign: i == 0 ? TextAlign.start : (i == 1 ? TextAlign.center : TextAlign.end),
-                              style: body(13, weight: FontWeight.w800, color: i == level ? darken(kLevelColors[i], 0.12) : L.muted)),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                // مكان ثابت للوصف: تغيير المستوى ما يحرّك الأزرار
-                Container(
-                  width: double.infinity,
-                  constraints: const BoxConstraints(minHeight: 86),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: const [BoxShadow(color: L.sky2, offset: Offset(0, 5))]),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Text(g.levels![level], key: ValueKey(level), textAlign: TextAlign.center, style: body(14.5, weight: FontWeight.w800, color: L.ink)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // تذكير بالتشكيلة المختارة
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: alpha(L.ink, 0.75), borderRadius: BorderRadius.circular(20)),
-                  child: _preview(bots),
-                ),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 4, 18, 14),
-          child: SizedBox(
-            width: double.infinity,
-            child: Chunky(
-              color: col,
-              onTap: _play,
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 32),
-                const SizedBox(width: 6),
-                Text('العب', style: display(32, shadows: const [Shadow(color: Color(0x40000000), offset: Offset(0, 2))])),
-              ]),
-            ),
-          ),
-        ),
-      ],
-    );
   }
 
   Widget _round(IconData icon, VoidCallback onTap) => Pressable(
@@ -449,6 +385,21 @@ class _SetupState extends State<SetupScreen> {
           decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: L.sky2, offset: Offset(0, 4))]),
           child: Icon(icon, color: L.ink, size: 24),
         ),
+      );
+}
+
+/// دخول بنطّة صغيرة (مرة وحدة)
+class _Pop extends StatelessWidget {
+  const _Pop({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.6, end: 1),
+        duration: const Duration(milliseconds: 520),
+        curve: Curves.elasticOut,
+        builder: (_, v, c) => Transform.scale(scale: v, child: c),
+        child: child,
       );
 }
 

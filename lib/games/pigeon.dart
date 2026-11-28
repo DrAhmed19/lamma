@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/draw.dart';
@@ -161,6 +162,11 @@ class _PigeonState extends LoopState<PigeonGame> {
   /// السطوح والنخل ما تتغير، فنرسمها مرة وحدة كصورة ونعيد استعمالها كل إطار
   ui.Image? roofImg, palmImg;
   Size roofImgSize = Size.zero;
+
+  /// بالويب نحفظها كرسمة جاهزة (Picture) مو صورة: بسفاري الآيفون والأجهزة الضعيفة
+  /// صورة toImageSync بأول إطار مرات تطلع سودة وتغطي الشاشة كلها (الشاشة السوداء)،
+  /// وكانت ترجع بس بعد الإيقاف. الرسمة الجاهزة ما بيها هالمشكلة وبعدها خفيفة.
+  ui.Picture? roofPic, palmPic;
   List<_Seat>? _seatCache;
   Size _seatSize = Size.zero;
 
@@ -183,6 +189,8 @@ class _PigeonState extends LoopState<PigeonGame> {
     Music.stop();
     roofImg?.dispose();
     palmImg?.dispose();
+    roofPic?.dispose();
+    palmPic?.dispose();
     super.dispose();
   }
 
@@ -841,13 +849,17 @@ class _PigeonPainter extends CustomPainter {
     }
 
     final seats = s.seats(size);
-    final roofImg = s.roofImg!;
-    canvas.drawImageRect(
-      roofImg,
-      Rect.fromLTWH(0, 0, roofImg.width.toDouble(), roofImg.height.toDouble()),
-      Offset.zero & size,
-      imgPaint,
-    );
+    final roofImg = s.roofImg;
+    if (s.roofPic != null) {
+      canvas.drawPicture(s.roofPic!);
+    } else if (roofImg != null) {
+      canvas.drawImageRect(
+        roofImg,
+        Rect.fromLTWH(0, 0, roofImg.width.toDouble(), roofImg.height.toDouble()),
+        Offset.zero & size,
+        imgPaint,
+      );
+    }
     for (var i = 0; i < seats.length; i++) {
       final side = _plaqueSide(size, seats[i]);
       _local(canvas, seats[i], () => _plaque(canvas, Offset(side * (s.n == 2 ? 100 : 80) * k, -46 * k), i, k));
@@ -901,11 +913,15 @@ class _PigeonPainter extends CustomPainter {
 
   /// يرسم السطوح والنخلة مرة وحدة كصور (يرجع يرسمها بس إذا تغيّر حجم الشاشة)
   void _ensureImages(Size size, double k) {
-    if (s.roofImg != null && s.roofImgSize == size) return;
+    if ((s.roofImg != null || s.roofPic != null) && s.roofImgSize == size) return;
     s.roofImg?.dispose();
     s.palmImg?.dispose();
+    s.roofPic?.dispose();
+    s.palmPic?.dispose();
+    s.roofImg = s.palmImg = null;
+    s.roofPic = s.palmPic = null;
     s.roofImgSize = size;
-    final dpr = s.dpr;
+    final dpr = kIsWeb ? 1.0 : s.dpr;
 
     var rec = ui.PictureRecorder();
     var c = Canvas(rec)..scale(dpr);
@@ -915,25 +931,41 @@ class _PigeonPainter extends CustomPainter {
     }
     if (s.n == 3) _roof(c, size, s.emptySeat, -1, k);
     var pic = rec.endRecording();
-    s.roofImg = pic.toImageSync((size.width * dpr).ceil(), (size.height * dpr).ceil());
-    pic.dispose();
+    if (kIsWeb) {
+      s.roofPic = pic;
+    } else {
+      s.roofImg = pic.toImageSync((size.width * dpr).ceil(), (size.height * dpr).ceil());
+      pic.dispose();
+    }
 
     final pr = 50 * k, box = pr * 2.2;
     rec = ui.PictureRecorder();
     c = Canvas(rec)..scale(dpr);
     _palm(c, Offset(box / 2, box / 2), pr);
     pic = rec.endRecording();
-    s.palmImg = pic.toImageSync((box * dpr).ceil(), (box * dpr).ceil());
-    pic.dispose();
+    if (kIsWeb) {
+      s.palmPic = pic;
+    } else {
+      s.palmImg = pic.toImageSync((box * dpr).ceil(), (box * dpr).ceil());
+      pic.dispose();
+    }
   }
 
   void _palmImage(Canvas canvas, Offset c, double scale, double rot, double k, Paint p) {
-    final img = s.palmImg!;
     final box = 50 * k * 2.2 * scale;
     canvas.drawCircle(c.translate(10 * k, 14 * k), 46 * k * scale, Paint()..color = alpha(const Color(0xFF1B4A6B), 0.1));
     canvas.save();
     canvas.translate(c.dx, c.dy);
     canvas.rotate(rot);
+    final pic = s.palmPic;
+    if (pic != null) {
+      canvas.scale(scale);
+      canvas.translate(-box / scale / 2, -box / scale / 2);
+      canvas.drawPicture(pic);
+      canvas.restore();
+      return;
+    }
+    final img = s.palmImg!;
     canvas.drawImageRect(
       img,
       Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),

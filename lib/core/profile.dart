@@ -66,6 +66,14 @@ class Profile extends ChangeNotifier {
   /// اللي حاظرهم (رقم عام → اسم): ما ينجمع وياهم باللعب ويا الغرباء
   final blocked = <String, String>{};
 
+  /// آخر اختيار بشاشة «على هذا الجهاز» لكل لعبة: [عدد الأشخاص، رقم الطريقة، المستوى]
+  final setupMem = <String, List<int>>{};
+
+  void rememberSetup(String id, List<int> v) {
+    setupMem[id] = v;
+    _save();
+  }
+
   void block(String pid, String name) {
     if (pid.isEmpty) return;
     blocked[pid] = name;
@@ -132,6 +140,10 @@ class Profile extends ChangeNotifier {
       if (bl != null) {
         (jsonDecode(bl) as Map<String, dynamic>).forEach((k, v) => blocked[k] = '$v');
       }
+      final sm = _p!.getString('setupMem');
+      if (sm != null) {
+        (jsonDecode(sm) as Map<String, dynamic>).forEach((k, v) => setupMem[k] = [for (final x in v as List) x as int]);
+      }
       final ws = _p!.getString('winStreak');
       if (ws != null) {
         (jsonDecode(ws) as Map<String, dynamic>).forEach((k, v) => winStreak[k] = v as int);
@@ -154,6 +166,7 @@ class Profile extends ChangeNotifier {
       await p.setString('rivals', jsonEncode({for (final e in rivals.entries) e.key: e.value.toJson()}));
       await p.setString('winStreak', jsonEncode(winStreak));
       await p.setString('blocked', jsonEncode(blocked));
+      await p.setString('setupMem', jsonEncode(setupMem));
     } catch (_) {}
   }
 

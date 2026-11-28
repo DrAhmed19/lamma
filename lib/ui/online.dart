@@ -18,6 +18,7 @@ import 'background.dart';
 import 'flow.dart' show createFriendsRoom, quickMatch;
 import 'invite.dart';
 import 'kit.dart';
+import 'lobby_stage.dart';
 import 'profile_ui.dart' show editProfile;
 import 'react.dart';
 import 'setup.dart' show kLevelColors, kLevelNames;
@@ -602,44 +603,43 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   // ------------------------------------------------------------ اللاعبون
 
+  /// اللاعبين بالغرفة: «مكان» واللاعبين واقفين بشخصياتهم (`LobbyStage`)
   Widget _players() {
+    final g = gameById(room.game);
+    final slots = math.max(2, math.min(room.cap, g?.maxPlayers ?? room.cap));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('اللاعبون (${room.players.length})', style: body(15, weight: FontWeight.w800, color: L.muted)),
+        Row(children: [
+          Text('اللاعبون', style: display(20, color: L.ink)),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+            decoration: BoxDecoration(color: L.ink, borderRadius: BorderRadius.circular(10)),
+            child: Text('${room.players.length}/${math.max(slots, room.players.length)}', style: body(13, weight: FontWeight.w900, color: Colors.white)),
+          ),
+          const Spacer(),
+          if (room.players.length < 2) ...[
+            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 6),
+            Text(room.isPublic ? 'نبحث عن لاعبين' : 'بانتظار أصدقائك', style: body(12.5, weight: FontWeight.w700, color: L.muted)),
+          ],
+        ]),
         const SizedBox(height: 8),
-        for (final p in room.players) _seat(p),
-        if (_canAddBot)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Pressable(
-              onTap: room.addBot,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: L.sky2, width: 2),
-                  color: Colors.white,
-                ),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(Icons.smart_toy_rounded, size: 20, color: L.ink),
-                  const SizedBox(width: 8),
-                  Text('+ كمبيوتر', style: body(16, weight: FontWeight.w800, color: L.ink)),
-                ]),
-              ),
-            ),
-          ),
-        if (room.players.length < 2)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Row(
-              children: [
-                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 10),
-                Text(room.isPublic ? 'جارٍ البحث عن لاعبين...' : 'بانتظار انضمام أصدقائك...', style: body(14, color: L.muted)),
-              ],
-            ),
-          ),
+        LobbyStage(
+          room: room,
+          slots: slots,
+          onAddBot: _canAddBot ? room.addBot : null,
+          onPlayer: (p) {
+            final canManage = room.isHost && !room.isPublic && p.seat != room.mySeat;
+            final canReport = room.isPublic && p.seat != room.mySeat && p.pid.isNotEmpty;
+            if (canManage) {
+              _seatMenu(p);
+            } else if (canReport) {
+              _playerMenu(p);
+            }
+          },
+        ),
       ],
     );
   }
@@ -649,62 +649,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final g = gameById(room.game);
     if (!room.isHost || room.isPublic || room.started || g == null || !botGames.contains(g.id)) return false;
     return room.players.length < math.min(room.cap, g.maxPlayers);
-  }
-
-  Widget _seat(NetPlayer p) {
-    final col = C.players[p.seat];
-    final canManage = room.isHost && !room.isPublic && p.seat != room.mySeat;
-    // الغرف العامة: إبلاغ وحظر
-    final canReport = room.isPublic && p.seat != room.mySeat && p.pid.isNotEmpty;
-    return Pressable(
-      onTap: canManage
-          ? () => _seatMenu(p)
-          : canReport
-              ? () => _playerMenu(p)
-              : null,
-      scale: 0.98,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: alpha(col, 0.12),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: alpha(col, 0.5)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: alpha(col, 0.25), shape: BoxShape.circle, border: Border.all(color: col, width: 2)),
-              child: Avatar(p.avatar, size: 28),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                '${p.name}${p.seat == room.mySeat ? ' (أنت)' : ''}',
-                style: body(17, weight: FontWeight.w800, color: L.ink),
-              ),
-            ),
-            if (p.seat == room.host && !room.isPublic) ...[
-              const Icon(Icons.star_rounded, color: Color(0xFFFFB627), size: 20),
-              const SizedBox(width: 2),
-              Text('المدير', style: body(12, color: const Color(0xFFFFB627), weight: FontWeight.w700)),
-            ],
-            if (!p.on) ...[
-              const SizedBox(width: 8),
-              Text('غير متصل', style: body(12, color: const Color(0xFFFF8A8A))),
-            ],
-            if (canReport && Profile.I.blocked.containsKey(p.pid)) ...[
-              const SizedBox(width: 6),
-              const Icon(Icons.block_rounded, color: Color(0xFFFF8A8A), size: 18),
-            ],
-            if (canManage || canReport) const Icon(Icons.more_vert_rounded, color: L.muted, size: 20),
-          ],
-        ),
-      ),
-    );
   }
 
   // ------------------------------------------------------------ البطولة
