@@ -264,6 +264,17 @@ class _TugPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTRB(0, top - mh, w, top + mh * 0.5), Paint()..color = alpha(Colors.black, 0.12));
     canvas.restore();
 
+    // خط المنتصف: خط طباشير أبيض كامل ودائرة بالنص
+    final mid = Paint()
+      ..color = alpha(Colors.white, 0.9)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(0, h / 2), Offset(w, h / 2), mid);
+    canvas.drawCircle(Offset(w / 2, h / 2), reach * 0.1, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..color = alpha(Colors.white, 0.9));
+
     // خطوط الفوز: خط طباشير وأعلام بلون الفريق
     void winLine(double y, Color col, bool up) {
       final chalk = Paint()
@@ -289,42 +300,77 @@ class _TugPainter extends CustomPainter {
     winLine(h / 2 + reach, p0, true);
   }
 
-  /// لاعب من فوق: ظل، جسم بلون الفريق، راس، وإيدين على الحبل
-  void _puller(Canvas canvas, Offset at, double r, Color col, double lean, double rx, bool facingUp) {
+  static const _skins = [Color(0xFFF2C29B), Color(0xFFD9A06F), Color(0xFFB87A4B)];
+  static const _hairs = [Color(0xFF3A2A20), Color(0xFF1F1A1A), Color(0xFF7A4A24)];
+
+  /// لاعب: ظل، رجلين وجوتيات، تيشرت بلون الفريق بياقة وخط، دراعين بالحبل، راس بشعر وعصابة ووجه يشدّ
+  void _puller(Canvas canvas, Offset at, double r, Color col, double lean, double rx, bool facingUp, int idx) {
     final dir = facingUp ? -1.0 : 1.0; // صوب الحبل/العقدة
     final c = at.translate(0, -dir * lean);
-    canvas.drawOval(Rect.fromCenter(center: c.translate(r * 0.25, r * 0.35), width: r * 2.6, height: r * 2.2), Paint()..color = alpha(Colors.black, 0.2));
-    // رجلين لورا
+    final skin = _skins[idx % 3], hair = _hairs[(idx + 1) % 3];
+    final dark = darken(col, 0.4);
+    // ظل
+    canvas.drawOval(Rect.fromCenter(center: c.translate(r * 0.2, r * 0.4), width: r * 2.8, height: r * 2.4), Paint()..color = alpha(Colors.black, 0.22));
+    // رجلين (شورت داكن) وجوتيات بيض
     final leg = Paint()
-      ..color = darken(col, 0.45)
-      ..strokeWidth = r * 0.42
+      ..color = dark
+      ..strokeWidth = r * 0.5
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(c.translate(-r * 0.45, 0), c.translate(-r * 0.7, -dir * r * 1.15), leg);
-    canvas.drawLine(c.translate(r * 0.45, 0), c.translate(r * 0.75, -dir * r * 1.05), leg);
-    // الجسم
-    final body = Rect.fromCenter(center: c, width: r * 2.1, height: r * 1.7);
-    canvas.drawOval(body.shift(Offset(0, r * 0.12)), Paint()..color = darken(col, 0.3));
-    canvas.drawOval(
-      body,
-      Paint()
-        ..shader = RadialGradient(center: const Alignment(-0.3, -0.4), colors: [lighten(col, 0.2), col]).createShader(body),
-    );
-    // إيدين على الحبل
+    for (final sg in [-1.0, 1.0]) {
+      final knee = c.translate(sg * r * 0.5, -dir * r * 0.55);
+      final foot = c.translate(sg * r * (0.75 + 0.1 * (idx % 2)), -dir * r * 1.3);
+      canvas.drawLine(c.translate(sg * r * 0.35, 0), foot, leg);
+      canvas.drawOval(Rect.fromCenter(center: foot.translate(0, -dir * r * 0.1), width: r * 0.62, height: r * 0.8), Paint()..color = const Color(0xFFF4F4F8));
+      canvas.drawOval(Rect.fromCenter(center: foot.translate(0, -dir * r * 0.2), width: r * 0.62, height: r * 0.4), Paint()..color = const Color(0xFF2B2740));
+      if (knee.dx.isNaN) return;
+    }
+    // الدراعين (جلد) تمتد للحبل
+    final hy = c.dy + dir * r * 0.95;
     final arm = Paint()
-      ..color = col
-      ..strokeWidth = r * 0.4
+      ..color = skin
+      ..strokeWidth = r * 0.36
       ..strokeCap = StrokeCap.round;
-    final hy = c.dy + dir * r * 0.9;
-    canvas.drawLine(c.translate(-r * 0.8, dir * r * 0.1), Offset(rx - r * 0.25, hy), arm);
-    canvas.drawLine(c.translate(r * 0.8, dir * r * 0.1), Offset(rx + r * 0.25, hy + dir * r * 0.35), arm);
-    final hand = Paint()..color = const Color(0xFFF2C29B);
-    canvas.drawCircle(Offset(rx - r * 0.22, hy), r * 0.26, hand);
-    canvas.drawCircle(Offset(rx + r * 0.22, hy + dir * r * 0.35), r * 0.26, hand);
-    // الراس (لورا شوية) بشعر
-    final head = c.translate(0, -dir * r * 0.2);
-    canvas.drawCircle(head, r * 0.62, Paint()..color = const Color(0xFFF2C29B));
-    canvas.drawArc(Rect.fromCircle(center: head, radius: r * 0.62), facingUp ? 0 : math.pi, math.pi, true, Paint()..color = const Color(0xFF3A2A20));
-    canvas.drawCircle(head.translate(-r * 0.2, -r * 0.2), r * 0.13, Paint()..color = alpha(Colors.white, 0.4));
+    final hl = Offset(rx - r * 0.24, hy), hr = Offset(rx + r * 0.24, hy + dir * r * 0.3);
+    canvas.drawLine(c.translate(-r * 0.85, dir * r * 0.05), hl, arm);
+    canvas.drawLine(c.translate(r * 0.85, dir * r * 0.05), hr, arm);
+    // الجسم: تيشرت بكتاف
+    final body = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: r * 2.3, height: r * 1.55), Radius.circular(r * 0.7));
+    canvas.drawRRect(body.shift(Offset(0, r * 0.12)), Paint()..color = dark);
+    canvas.drawRRect(
+      body,
+      Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [lighten(col, 0.25), col]).createShader(body.outerRect),
+    );
+    // خط أبيض عرضي ورقم صغير على الظهر
+    canvas.save();
+    canvas.clipRRect(body);
+    canvas.drawRect(Rect.fromCenter(center: c.translate(0, dir * r * 0.1), width: r * 2.4, height: r * 0.2), Paint()..color = alpha(Colors.white, 0.8));
+    canvas.restore();
+    // كم التيشرت
+    for (final sg in [-1.0, 1.0]) {
+      canvas.drawCircle(c.translate(sg * r * 0.95, dir * r * 0.05), r * 0.3, Paint()..color = col);
+    }
+    // الأيدي
+    final handP = Paint()..color = skin;
+    canvas.drawCircle(hl, r * 0.27, handP);
+    canvas.drawCircle(hr, r * 0.27, handP);
+    canvas.drawCircle(hl.translate(r * 0.05, 0), r * 0.12, Paint()..color = alpha(Colors.black, 0.12));
+    // الراس
+    final head = c.translate(0, dir * r * 0.55);
+    canvas.drawCircle(head.translate(0, r * 0.08), r * 0.66, Paint()..color = darken(skin, 0.2));
+    canvas.drawCircle(head, r * 0.66, Paint()..color = skin);
+    // الشعر (من جهة الظهر) وعصابة الفريق
+    canvas.drawArc(Rect.fromCircle(center: head, radius: r * 0.66), facingUp ? math.pi : 0, math.pi, true, Paint()..color = hair);
+    canvas.drawLine(head.translate(-r * 0.62, -dir * r * 0.05), head.translate(r * 0.62, -dir * r * 0.05), Paint()
+      ..color = lighten(col, 0.15)
+      ..strokeWidth = r * 0.2);
+    // الوجه: عيون وفم مفتوح من الجهد (يطل صوب الحبل)
+    final fy = dir * r * 0.22;
+    for (final sg in [-1.0, 1.0]) {
+      canvas.drawCircle(head.translate(sg * r * 0.24, fy), r * 0.13, Paint()..color = Colors.white);
+      canvas.drawCircle(head.translate(sg * r * 0.24, fy + dir * r * 0.03), r * 0.07, Paint()..color = const Color(0xFF241A45));
+    }
+    canvas.drawOval(Rect.fromCenter(center: head.translate(0, dir * r * 0.43), width: r * 0.3, height: r * 0.2), Paint()..color = const Color(0xFF3B1531));
+    canvas.drawCircle(head.translate(-r * 0.22, -dir * r * 0.05 + (facingUp ? r * 0.02 : -r * 0.02)), r * 0.1, Paint()..color = alpha(Colors.white, 0.35));
   }
 
   @override
@@ -382,28 +428,42 @@ class _TugPainter extends CustomPainter {
     final lean = 4 + 6 * s.pulse;
     for (var i = 0; i < 3; i++) {
       final d = reach * (0.32 + i * 0.2);
-      _puller(canvas, Offset(rx + (i.isEven ? -pr * 1.6 : pr * 1.6), by + d), pr, p0, lean, rx, true);
-      _puller(canvas, Offset(rx + (i.isEven ? pr * 1.6 : -pr * 1.6), by - d), pr, p1, lean, rx, false);
+      _puller(canvas, Offset(rx + (i.isEven ? -pr * 1.7 : pr * 1.7), by + d), pr, p0, lean, rx, true, i);
+      _puller(canvas, Offset(rx + (i.isEven ? pr * 1.7 : -pr * 1.7), by - d), pr, p1, lean, rx, false, i + 1);
     }
 
-    // العقدة: شريطة حمرة مربوطة بالحبل
+    // علامة وسط الحبل: حزام أحمر ملفوف بخطين أبيضين وراية مثلثة من كل جهة
     final k = Offset(rx, by);
-    final kr = math.max(16.0, w * 0.045) * (1 + 0.12 * s.pulse);
-    softGlow(canvas, k, kr, alpha(Colors.white, 0.3), kr * 0.6);
-    final ribbon = Paint()..color = const Color(0xFFE5303B);
+    final kr = math.max(16.0, w * 0.045) * (1 + 0.1 * s.pulse);
+    const red = Color(0xFFE5303B);
+    final wave = math.sin(s.time * 9) * kr * 0.25;
     for (final dir in [-1.0, 1.0]) {
-      final tail = Path()
-        ..moveTo(k.dx, k.dy)
-        ..lineTo(k.dx + dir * kr * 1.9, k.dy - kr * 0.8)
-        ..lineTo(k.dx + dir * kr * 1.6, k.dy)
-        ..lineTo(k.dx + dir * kr * 1.9, k.dy + kr * 0.8)
+      final flag = Path()
+        ..moveTo(k.dx + dir * ropeW * 0.5, k.dy - kr * 0.35)
+        ..lineTo(k.dx + dir * (ropeW * 0.5 + kr * 2.1), k.dy - kr * 0.1 + wave * dir)
+        ..lineTo(k.dx + dir * (ropeW * 0.5 + kr * 1.7), k.dy + kr * 0.3 + wave * dir)
+        ..lineTo(k.dx + dir * (ropeW * 0.5 + kr * 2.1), k.dy + kr * 0.7 + wave * dir)
+        ..lineTo(k.dx + dir * ropeW * 0.5, k.dy + kr * 0.4)
         ..close();
-      canvas.drawPath(tail.shift(const Offset(0, 3)), Paint()..color = darken(const Color(0xFFE5303B), 0.35));
-      canvas.drawPath(tail, ribbon);
+      canvas.drawPath(flag.shift(const Offset(0, 3)), Paint()..color = darken(red, 0.4));
+      canvas.drawPath(flag, Paint()..color = red);
+      canvas.drawLine(
+          Offset(k.dx + dir * (ropeW * 0.5 + kr * 0.2), k.dy + kr * 0.02), Offset(k.dx + dir * (ropeW * 0.5 + kr * 1.6), k.dy + kr * 0.12 + wave * dir * 0.8),
+          Paint()
+            ..color = alpha(Colors.white, 0.85)
+            ..strokeWidth = kr * 0.14);
     }
-    canvas.drawCircle(k.translate(0, 3), kr * 0.62, Paint()..color = darken(const Color(0xFFE5303B), 0.35));
-    canvas.drawCircle(k, kr * 0.62, Paint()..color = const Color(0xFFFF4D57));
-    canvas.drawCircle(k.translate(-kr * 0.2, -kr * 0.2), kr * 0.18, Paint()..color = alpha(Colors.white, 0.6));
+    final band = RRect.fromRectAndRadius(Rect.fromCenter(center: k, width: ropeW + 10, height: kr * 1.3), Radius.circular(kr * 0.3));
+    softGlow(canvas, k, kr, alpha(Colors.white, 0.3), kr * 0.6);
+    canvas.drawRRect(band.shift(const Offset(0, 3)), Paint()..color = darken(red, 0.45));
+    canvas.drawRRect(band, Paint()..color = red);
+    for (final dy in [-0.38, 0.38]) {
+      canvas.drawLine(Offset(k.dx - (ropeW + 8) / 2, k.dy + kr * dy), Offset(k.dx + (ropeW + 8) / 2, k.dy + kr * dy), Paint()
+        ..color = Colors.white
+        ..strokeWidth = kr * 0.13);
+    }
+    canvas.drawCircle(k, kr * 0.26, Paint()..color = const Color(0xFFFFD84D));
+    canvas.drawCircle(k.translate(-kr * 0.07, -kr * 0.07), kr * 0.08, Paint()..color = alpha(Colors.white, 0.8));
 
     // طشّة طين لمّن العقدة قريبة من الحفرة وأكو ضغط
     if (s.pulse > 0.3 && (by - h / 2).abs() < reach * 0.3) {

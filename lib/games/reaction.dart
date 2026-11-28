@@ -219,21 +219,26 @@ class _ReactionPainter extends CustomPainter {
       final rr = RRect.fromRectAndRadius(r, const Radius.circular(28));
 
       // لوحة الجهاز: معدن غامق بلون اللاعب، بحافة سفلية وبراغي بالزوايا
-      final panel = darken(col, 0.55);
-      canvas.drawRRect(rr.shift(const Offset(0, 5)), Paint()..color = darken(col, 0.75));
+      final panel = col;
+      canvas.drawRRect(rr.shift(const Offset(0, 6)), Paint()..color = darken(col, 0.35));
       canvas.drawRRect(
         rr,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [lighten(panel, 0.1), panel, darken(panel, 0.15)],
+            colors: [lighten(panel, 0.22), panel, darken(panel, 0.1)],
           ).createShader(r),
       );
-      canvas.drawRRect(rr.deflate(2), Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = alpha(Colors.white, 0.1));
+      // إطار أبيض داخلي وبقع لمعان ناعمة
+      canvas.drawRRect(rr.deflate(7), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = alpha(Colors.white, 0.4));
+      canvas.save();
+      canvas.clipRRect(rr);
+      canvas.drawOval(Rect.fromLTWH(r.left - r.width * 0.2, r.top - r.height * 0.3, r.width * 1.4, r.height * 0.5), Paint()..color = alpha(Colors.white, 0.1));
+      canvas.restore();
       for (final pt in [r.topLeft + const Offset(16, 16), r.topRight + const Offset(-16, 16), r.bottomLeft + const Offset(16, -16), r.bottomRight + const Offset(-16, -16)]) {
-        canvas.drawCircle(pt, 4.5, Paint()..color = darken(panel, 0.35));
-        canvas.drawCircle(pt.translate(-1, -1), 3, Paint()..color = alpha(Colors.white, 0.22));
+        canvas.drawCircle(pt, 4.5, Paint()..color = darken(panel, 0.25));
+        canvas.drawCircle(pt.translate(-1, -1), 3, Paint()..color = alpha(Colors.white, 0.6));
       }
 
       final c = r.center;
@@ -246,25 +251,25 @@ class _ReactionPainter extends CustomPainter {
       // الزر الكبير (مثل أزرار الأركيد)
       final R = math.min(r.width, r.height) * 0.24;
       final bc = Offset(0, half * 0.06);
-      var dome = darken(col, 0.3);
+      var dome = lighten(col, 0.42);
       var glow = 0.0;
       if (isWin) {
         final k = 0.5 + 0.5 * math.sin(s.time * 14);
-        dome = Color.lerp(col, lighten(col, 0.3), k)!;
+        dome = Color.lerp(const Color(0xFFFFD84D), const Color(0xFFFFF1A0), k)!;
         glow = 0.6 + 0.4 * k;
       } else if (s.fouled[i]) {
-        dome = const Color(0xFF555B6E);
+        dome = const Color(0xFFB9BECD);
       } else if (go) {
-        dome = lighten(col, 0.1);
+        dome = const Color(0xFFFFFFFF);
         glow = 1;
       }
       // الحلقة السودة والقاعدة
-      canvas.drawCircle(bc.translate(0, R * 0.12), R * 1.28, Paint()..color = alpha(Colors.black, 0.35));
-      canvas.drawCircle(bc, R * 1.25, Paint()..color = const Color(0xFF1A1E2C));
-      canvas.drawCircle(bc, R * 1.25, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = alpha(col, 0.6));
-      if (glow > 0) softGlow(canvas, bc, R * 1.1, alpha(col, 0.6 * glow), R * 0.6);
+      canvas.drawCircle(bc.translate(0, R * 0.14), R * 1.28, Paint()..color = darken(col, 0.4));
+      canvas.drawCircle(bc, R * 1.28, Paint()..color = const Color(0xFFF6F8FF));
+      canvas.drawCircle(bc, R * 1.12, Paint()..color = darken(col, 0.3));
+      if (glow > 0) softGlow(canvas, bc, R * 1.15, alpha(const Color(0xFFFFE066), 0.75 * glow), R * 0.7);
       // سماكة الزر
-      canvas.drawCircle(bc.translate(0, R * 0.14), R, Paint()..color = darken(dome, 0.35));
+      canvas.drawCircle(bc.translate(0, R * 0.14), R, Paint()..color = darken(dome, 0.3));
       // القبة اللامعة
       canvas.drawCircle(
         bc,
@@ -289,12 +294,12 @@ class _ReactionPainter extends CustomPainter {
 
       // النص فوق الزر
       String label = '';
-      var lc = alpha(Colors.white, 0.8);
+      var lc = alpha(Colors.white, 0.95);
       var ls = small ? 26.0 : 36.0;
       if (playing) {
         if (s.fouled[i]) {
           label = 'مبكّر!';
-          lc = alpha(Colors.white, 0.55);
+          lc = alpha(Colors.white, 0.8);
         } else if (isWin) {
           label = s.wonByFoul ? 'فزت!' : 'فزت! ${s.reactionMs} ms';
           lc = Colors.white;
@@ -304,7 +309,7 @@ class _ReactionPainter extends CustomPainter {
           ls = small ? 32.0 : 44.0;
         } else if (s.rs == ReactionModel.waiting || s.rs == ReactionModel.decoy) {
           label = 'انتظر...';
-          lc = alpha(Colors.white, 0.55);
+          lc = alpha(Colors.white, 0.85);
         }
       }
       if (label.isNotEmpty) {
@@ -320,18 +325,18 @@ class _ReactionPainter extends CustomPainter {
       final dy = math.min(half - (small ? 40 : 50), bc.dy + R * 1.25 + dr * 2.6);
       for (var d = 0; d < dotsCount; d++) {
         final p = Offset(startX + d * gap, dy);
-        canvas.drawCircle(p, dr + 2, Paint()..color = const Color(0xFF12151F));
+        canvas.drawCircle(p, dr + 2.5, Paint()..color = const Color(0xFFF6F8FF));
         if (d < s.score[i]) {
-          softGlow(canvas, p, dr, alpha(col, 0.9), dr * 0.7);
-          canvas.drawCircle(p, dr, Paint()..color = lighten(col, 0.25));
-          canvas.drawCircle(p.translate(-dr * 0.3, -dr * 0.3), dr * 0.3, Paint()..color = alpha(Colors.white, 0.7));
+          softGlow(canvas, p, dr, alpha(const Color(0xFFFFD84D), 0.9), dr * 0.7);
+          canvas.drawCircle(p, dr, Paint()..color = const Color(0xFFFFC21F));
+          canvas.drawCircle(p.translate(-dr * 0.3, -dr * 0.3), dr * 0.32, Paint()..color = alpha(Colors.white, 0.85));
         } else {
-          canvas.drawCircle(p, dr, Paint()..color = darken(col, 0.6));
+          canvas.drawCircle(p, dr, Paint()..color = alpha(darken(col, 0.3), 0.55));
         }
       }
       // الاسم بشريط
       final ny = half - (small ? 18 : 22);
-      paintText(canvas, s.nameOfPlayer(i), Offset(0, ny), size: small ? 14.0 : 17.0, family: kFont, weight: FontWeight.w800, color: alpha(lighten(col, 0.35), 0.95));
+      paintText(canvas, s.nameOfPlayer(i), Offset(0, ny), size: small ? 14.0 : 17.0, family: kFont, weight: FontWeight.w800, color: Colors.white, shadows: const [Shadow(color: Color(0x55000000), offset: Offset(0, 1.5))]);
       canvas.restore();
     }
 
@@ -359,7 +364,7 @@ class _ReactionPainter extends CustomPainter {
     final house = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: hw * 2, height: hh * 2), Radius.circular(hh));
     canvas.drawRRect(house.shift(const Offset(0, 6)), Paint()..color = alpha(Colors.black, 0.4));
     canvas.drawRRect(house.inflate(4), Paint()..color = Colors.white);
-    canvas.drawRRect(house, Paint()..color = const Color(0xFF1B2030));
+    canvas.drawRRect(house, Paint()..color = const Color(0xFF2B3252));
     for (var k = 0; k < 3; k++) {
       final lc = Offset(c.dx + (k - 1) * R * 2.25, c.dy);
       final lit = k == on;

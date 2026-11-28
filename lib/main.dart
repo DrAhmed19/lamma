@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/imgfix.dart';
 import 'core/profile.dart';
 import 'ui/home.dart';
 import 'ui/theme.dart';
@@ -12,6 +13,7 @@ Future<void> main() async {
   await Profile.I.load();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  ImgFix.I.start();
   runApp(const LammaApp());
 }
 

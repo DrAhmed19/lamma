@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/imgfix.dart';
 import 'theme.dart';
 
 // هوية لمّة البصرية = دمج نمطين:
@@ -295,7 +296,10 @@ class Avatar extends StatelessWidget {
       width: size,
       height: size,
       child: ClipOval(
-        child: Image.asset('assets/avatars/$kind.webp', fit: BoxFit.cover, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => drawn),
+        child: ValueListenableBuilder<int>(
+          valueListenable: ImgFix.epoch,
+          builder: (_, e, __) => Image.asset('assets/avatars/$kind.webp', key: ValueKey(e), fit: BoxFit.cover, filterQuality: FilterQuality.medium, errorBuilder: (_, __, ___) => drawn),
+        ),
       ),
     );
   }
@@ -316,11 +320,15 @@ class GameArt extends StatelessWidget {
   Widget build(BuildContext context) {
     final img = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: Image.asset(
-        'assets/games/$id.webp',
-        fit: BoxFit.cover,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => Padding(padding: const EdgeInsets.all(6), child: CustomPaint(painter: fallback())),
+      child: ValueListenableBuilder<int>(
+        valueListenable: ImgFix.epoch,
+        builder: (_, e, __) => Image.asset(
+          'assets/games/$id.webp',
+          key: ValueKey(e),
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => Padding(padding: const EdgeInsets.all(6), child: CustomPaint(painter: fallback())),
+        ),
       ),
     );
     return size == null ? img : SizedBox(width: size, height: size, child: img);
