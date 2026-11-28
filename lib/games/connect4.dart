@@ -288,20 +288,35 @@ class _C4Painter extends CustomPainter {
 
     Offset cc(int c, double r) => Offset(b.left + cs * (c + 0.5), b.top + cs * (r + 0.5));
 
+    // رجلين اللوحة (الستاند) وظلها على الأرض
+    final frame = b.inflate(cs * 0.12);
+    canvas.drawOval(Rect.fromCenter(center: Offset(frame.center.dx, frame.bottom + cs * 0.55), width: frame.width * 1.05, height: cs * 0.35), Paint()..color = alpha(Colors.black, 0.18));
+    for (final x in [frame.left + cs * 0.7, frame.right - cs * 0.7]) {
+      final leg = Path()
+        ..moveTo(x - cs * 0.12, frame.bottom - cs * 0.4)
+        ..lineTo(x + cs * 0.12, frame.bottom - cs * 0.4)
+        ..lineTo(x + cs * 0.45, frame.bottom + cs * 0.5)
+        ..lineTo(x - cs * 0.45, frame.bottom + cs * 0.5)
+        ..close();
+      canvas.drawPath(leg, Paint()..color = const Color(0xFF1C3290));
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, frame.bottom + cs * 0.5), width: cs * 0.95, height: cs * 0.14), Radius.circular(cs * 0.07)), Paint()..color = const Color(0xFF16287A));
+    }
+    // سماكة اللوحة تحت
+    canvas.drawRRect(RRect.fromRectAndRadius(b.inflate(cs * 0.12).shift(Offset(0, cs * 0.12)), Radius.circular(cs * 0.35)), Paint()..color = const Color(0xFF172A82));
     // خلفية الثقوب
-    canvas.drawRRect(RRect.fromRectAndRadius(b, Radius.circular(cs * 0.3)), Paint()..color = darken(kWorld['connect4']!, 0.3));
+    canvas.drawRRect(RRect.fromRectAndRadius(b, Radius.circular(cs * 0.3)), Paint()..color = const Color(0xFF141F55));
 
     // القطع
     for (var r = 0; r < _C4State.rows; r++) {
       for (var c = 0; c < _C4State.cols; c++) {
         final v = m.grid[r][c];
-        if (v >= 0 && !s.hidden(r, c)) paintDisc(canvas, cc(c, r.toDouble()), hr * 1.02, C.players[_C4State.pc[v]]);
+        if (v >= 0 && !s.hidden(r, c)) _chip(canvas, cc(c, r.toDouble()), hr * 1.02, C.players[_C4State.pc[v]]);
       }
     }
     for (final f in s.falls) {
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(0, 0, size.width, b.bottom));
-      paintDisc(canvas, cc(f.col, f.y), hr * 1.02, C.players[_C4State.pc[f.player]]);
+      _chip(canvas, cc(f.col, f.y), hr * 1.02, C.players[_C4State.pc[f.player]]);
       canvas.restore();
     }
 
@@ -324,15 +339,26 @@ class _C4Painter extends CustomPainter {
           colors: [Color(0xFF3557D6), Color(0xFF223C9E)],
         ).createShader(b.inflate(cs * 0.12)),
     );
-    final rim = Paint()
+    // حواف الثقوب: ظل فوق ولمعة تحت (محفورة)
+    final rimDark = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = cs * 0.04
-      ..color = alpha(Colors.black, 0.25);
+      ..strokeWidth = cs * 0.05
+      ..color = alpha(Colors.black, 0.3);
+    final rimLight = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = cs * 0.035
+      ..color = alpha(Colors.white, 0.22);
     for (var r = 0; r < _C4State.rows; r++) {
       for (var c = 0; c < _C4State.cols; c++) {
-        canvas.drawCircle(cc(c, r.toDouble()), hr, rim);
+        final o = cc(c, r.toDouble());
+        final rc = Rect.fromCircle(center: o, radius: hr + cs * 0.02);
+        canvas.drawArc(rc, math.pi, math.pi, false, rimDark);
+        canvas.drawArc(rc, 0, math.pi, false, rimLight);
       }
     }
+    // لمعة على حافة اللوحة فوق
+    final fr = RRect.fromRectAndRadius(b.inflate(cs * 0.12), Radius.circular(cs * 0.35));
+    canvas.drawRRect(fr.deflate(cs * 0.03), Paint()..style = PaintingStyle.stroke..strokeWidth = cs * 0.035..color = alpha(Colors.white, 0.2));
 
     // انفجار القنبلة
     final bp = s.boomPos;
@@ -381,6 +407,28 @@ class _C4Painter extends CustomPainter {
         canvas.drawCircle(Offset(cc(c, 0).dx, y + bob), cs * 0.065, Paint()..color = col);
       }
     }
+  }
+
+  /// قطعة مثل قطع اللعبة الحقيقية: سماكة، وجه لامع، وحلقات بارزة بالنص
+  void _chip(Canvas canvas, Offset c, double r, Color col) {
+    canvas.drawCircle(c.translate(0, r * 0.1), r, Paint()..color = darken(col, 0.35));
+    canvas.drawCircle(
+      c,
+      r * 0.97,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.3, -0.4),
+          colors: [lighten(col, 0.25), col, darken(col, 0.1)],
+          stops: const [0, 0.6, 1],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = r * 0.1;
+    canvas.drawCircle(c.translate(0, r * 0.04), r * 0.62, ring..color = darken(col, 0.25));
+    canvas.drawCircle(c.translate(0, -r * 0.02), r * 0.62, ring..color = lighten(col, 0.22));
+    canvas.drawCircle(c, r * 0.35, Paint()..color = darken(col, 0.06));
+    canvas.drawOval(Rect.fromCenter(center: c.translate(-r * 0.3, -r * 0.45), width: r * 0.6, height: r * 0.3), Paint()..color = alpha(Colors.white, 0.4));
   }
 
   @override

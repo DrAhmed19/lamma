@@ -214,35 +214,28 @@ class _ReactionPainter extends CustomPainter {
       final i = ord[zi];
       final col = C.players[i];
       final isWin = s.rs == ReactionModel.roundEnd && s.roundWinner == i;
-      final r = z.rect.deflate(5);
-      final rr = RRect.fromRectAndRadius(r, const Radius.circular(26));
-      var fill = darken(col, 0.45);
-      if (isWin) {
-        final k = 0.5 + 0.5 * math.sin(s.time * 14);
-        fill = Color.lerp(darken(col, 0.2), col, k)!;
-      } else if (s.fouled[i]) {
-        fill = darken(col, 0.7);
-      } else if (s.rs == ReactionModel.go) {
-        fill = darken(col, 0.12);
-      }
+      final go = playing && s.rs == ReactionModel.go && !s.fouled[i];
+      final r = z.rect.deflate(6);
+      final rr = RRect.fromRectAndRadius(r, const Radius.circular(28));
+
+      // لوحة الجهاز: معدن غامق بلون اللاعب، بحافة سفلية وبراغي بالزوايا
+      final panel = darken(col, 0.55);
+      canvas.drawRRect(rr.shift(const Offset(0, 5)), Paint()..color = darken(col, 0.75));
       canvas.drawRRect(
         rr,
         Paint()
-          ..shader = RadialGradient(
-            center: z.flip ? const Alignment(0, -0.4) : const Alignment(0, 0.4),
-            radius: 1.1,
-            colors: [lighten(fill, 0.08), fill],
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [lighten(panel, 0.1), panel, darken(panel, 0.15)],
           ).createShader(r),
       );
-      canvas.drawRRect(
-        rr,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = isWin ? 4.0 : 2.0
-          ..color = alpha(col, isWin ? 1.0 : 0.5),
-      );
+      canvas.drawRRect(rr.deflate(2), Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = alpha(Colors.white, 0.1));
+      for (final pt in [r.topLeft + const Offset(16, 16), r.topRight + const Offset(-16, 16), r.bottomLeft + const Offset(16, -16), r.bottomRight + const Offset(-16, -16)]) {
+        canvas.drawCircle(pt, 4.5, Paint()..color = darken(panel, 0.35));
+        canvas.drawCircle(pt.translate(-1, -1), 3, Paint()..color = alpha(Colors.white, 0.22));
+      }
 
-      // نص الحالة والنقاط داخل منطقة اللاعب (مقلوب إذا فوق)
       final c = r.center;
       canvas.save();
       canvas.translate(c.dx, c.dy);
@@ -250,45 +243,95 @@ class _ReactionPainter extends CustomPainter {
       final half = r.height / 2;
       final small = n4(s.n);
 
-      // النقاط
-      const dotsCount = ReactionModel.target;
-      final dr = small ? 7.0 : 9.0;
-      final gap = dr * 3.0;
-      final startX = -gap * (dotsCount - 1) / 2;
-      for (var d = 0; d < dotsCount; d++) {
-        final p = Offset(startX + d * gap, half - (small ? 26 : 34));
-        if (d < s.score[i]) {
-          softGlow(canvas, p, dr, alpha(col, 0.8), dr * 0.6);
-          canvas.drawCircle(p, dr, Paint()..color = lighten(col, 0.2));
-        } else {
-          canvas.drawCircle(p, dr, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = alpha(col, 0.45));
-        }
+      // الزر الكبير (مثل أزرار الأركيد)
+      final R = math.min(r.width, r.height) * 0.24;
+      final bc = Offset(0, half * 0.06);
+      var dome = darken(col, 0.3);
+      var glow = 0.0;
+      if (isWin) {
+        final k = 0.5 + 0.5 * math.sin(s.time * 14);
+        dome = Color.lerp(col, lighten(col, 0.3), k)!;
+        glow = 0.6 + 0.4 * k;
+      } else if (s.fouled[i]) {
+        dome = const Color(0xFF555B6E);
+      } else if (go) {
+        dome = lighten(col, 0.1);
+        glow = 1;
+      }
+      // الحلقة السودة والقاعدة
+      canvas.drawCircle(bc.translate(0, R * 0.12), R * 1.28, Paint()..color = alpha(Colors.black, 0.35));
+      canvas.drawCircle(bc, R * 1.25, Paint()..color = const Color(0xFF1A1E2C));
+      canvas.drawCircle(bc, R * 1.25, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = alpha(col, 0.6));
+      if (glow > 0) softGlow(canvas, bc, R * 1.1, alpha(col, 0.6 * glow), R * 0.6);
+      // سماكة الزر
+      canvas.drawCircle(bc.translate(0, R * 0.14), R, Paint()..color = darken(dome, 0.35));
+      // القبة اللامعة
+      canvas.drawCircle(
+        bc,
+        R,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(-0.3, -0.45),
+            colors: [lighten(dome, 0.35), dome, darken(dome, 0.15)],
+            stops: const [0, 0.55, 1],
+          ).createShader(Rect.fromCircle(center: bc, radius: R)),
+      );
+      canvas.drawOval(Rect.fromCenter(center: bc.translate(-R * 0.22, -R * 0.45), width: R * 0.9, height: R * 0.42), Paint()..color = alpha(Colors.white, 0.35));
+      if (s.fouled[i] && playing) {
+        final xw = R * 0.35;
+        final xp = Paint()
+          ..color = alpha(Colors.white, 0.8)
+          ..strokeWidth = R * 0.14
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(bc.translate(-xw, -xw), bc.translate(xw, xw), xp);
+        canvas.drawLine(bc.translate(xw, -xw), bc.translate(-xw, xw), xp);
       }
 
+      // النص فوق الزر
       String label = '';
       var lc = alpha(Colors.white, 0.8);
-      var ls = small ? 30.0 : 40.0;
+      var ls = small ? 26.0 : 36.0;
       if (playing) {
         if (s.fouled[i]) {
           label = 'مبكّر!';
-          lc = alpha(Colors.white, 0.5);
+          lc = alpha(Colors.white, 0.55);
         } else if (isWin) {
-          label = s.wonByFoul ? 'فزت!' : 'فزت!\n${s.reactionMs} ms';
+          label = s.wonByFoul ? 'فزت!' : 'فزت! ${s.reactionMs} ms';
           lc = Colors.white;
-          ls = small ? 34.0 : 46.0;
         } else if (s.rs == ReactionModel.go) {
           label = 'اضغط!';
           lc = Colors.white;
-          ls = small ? 38.0 : 52.0;
+          ls = small ? 32.0 : 44.0;
         } else if (s.rs == ReactionModel.waiting || s.rs == ReactionModel.decoy) {
           label = 'انتظر...';
           lc = alpha(Colors.white, 0.55);
         }
       }
       if (label.isNotEmpty) {
-        paintText(canvas, label, Offset(0, half * 0.12), size: ls, color: lc, maxWidth: r.width - 20);
+        final ly = math.max(-half + ls * 0.7, bc.dy - R * 1.25 - ls * 0.75);
+        paintText(canvas, label, Offset(0, ly), size: ls, color: lc, maxWidth: r.width - 24, shadows: const [Shadow(color: Color(0x66000000), offset: Offset(0, 2))]);
       }
-      paintText(canvas, s.nameOfPlayer(i), Offset(0, -half + (small ? 26 : 34)), size: small ? 16.0 : 20.0, family: kFont, weight: FontWeight.w800, color: alpha(col, 0.9));
+
+      // النقاط: لمبات صغيرة تحت الزر
+      const dotsCount = ReactionModel.target;
+      final dr = small ? 6.5 : 8.5;
+      final gap = dr * 2.9;
+      final startX = -gap * (dotsCount - 1) / 2;
+      final dy = math.min(half - (small ? 40 : 50), bc.dy + R * 1.25 + dr * 2.6);
+      for (var d = 0; d < dotsCount; d++) {
+        final p = Offset(startX + d * gap, dy);
+        canvas.drawCircle(p, dr + 2, Paint()..color = const Color(0xFF12151F));
+        if (d < s.score[i]) {
+          softGlow(canvas, p, dr, alpha(col, 0.9), dr * 0.7);
+          canvas.drawCircle(p, dr, Paint()..color = lighten(col, 0.25));
+          canvas.drawCircle(p.translate(-dr * 0.3, -dr * 0.3), dr * 0.3, Paint()..color = alpha(Colors.white, 0.7));
+        } else {
+          canvas.drawCircle(p, dr, Paint()..color = darken(col, 0.6));
+        }
+      }
+      // الاسم بشريط
+      final ny = half - (small ? 18 : 22);
+      paintText(canvas, s.nameOfPlayer(i), Offset(0, ny), size: small ? 14.0 : 17.0, family: kFont, weight: FontWeight.w800, color: alpha(lighten(col, 0.35), 0.95));
       canvas.restore();
     }
 
@@ -299,64 +342,53 @@ class _ReactionPainter extends CustomPainter {
       paintText(canvas, 'لمّة', r.center, size: 40, color: alpha(Colors.white, 0.08), flip: true);
     }
 
-    // الإشارة بالنص
+    // الإشارة بالنص: ضوء مرور (أحمر انتظر، برتقالي خدعة، أخضر اضغط)
     final c = Offset(w / 2, h / 2);
-    final R = math.min(w, h) * 0.13;
-    Color sig = const Color(0xFF3A4166);
-    switch (s.rs) {
-      case ReactionModel.go:
-        sig = C.go;
-      case ReactionModel.decoy:
-        sig = const Color(0xFFFF8A1F);
-      case ReactionModel.roundEnd:
-        sig = s.roundWinner >= 0 ? C.players[s.roundWinner] : Colors.white;
-      case ReactionModel.waiting:
-        sig = const Color(0xFF3A4166);
+    final R = math.min(w, h) * 0.075;
+    final lamps = [const Color(0xFFFF4D6A), const Color(0xFFFF9F1C), C.go];
+    var on = -1;
+    if (playing) {
+      on = switch (s.rs) {
+        ReactionModel.waiting => 0,
+        ReactionModel.decoy => 1,
+        ReactionModel.go => 2,
+        _ => -1,
+      };
     }
-    if (!playing) sig = const Color(0xFF3A4166);
-    final active = playing && (s.rs == ReactionModel.go || s.rs == ReactionModel.decoy);
-    if (active) {
-      final t = s.rs == ReactionModel.go ? (s.gt - s.goAt) : 0.2;
-      for (var k = 0; k < 3; k++) {
-        final tt = ((t * 1.6) + k / 3) % 1.0;
-        canvas.drawCircle(
-          c,
-          R * (1 + tt * 1.4),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..color = alpha(sig, 0.6 * (1 - tt)),
-        );
+    final hw = R * 3.4, hh = R * 1.25;
+    final house = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: hw * 2, height: hh * 2), Radius.circular(hh));
+    canvas.drawRRect(house.shift(const Offset(0, 6)), Paint()..color = alpha(Colors.black, 0.4));
+    canvas.drawRRect(house.inflate(4), Paint()..color = Colors.white);
+    canvas.drawRRect(house, Paint()..color = const Color(0xFF1B2030));
+    for (var k = 0; k < 3; k++) {
+      final lc = Offset(c.dx + (k - 1) * R * 2.25, c.dy);
+      final lit = k == on;
+      final colr = lit ? lamps[k] : darken(lamps[k], 0.7);
+      if (lit) {
+        final pulse = k == 2 ? 1.0 : 0.6 + 0.4 * math.sin(s.time * 6);
+        softGlow(canvas, lc, R, alpha(lamps[k], 0.8 * pulse), R * 0.8);
+        if (k == 2) {
+          final t = s.gt - s.goAt;
+          for (var q = 0; q < 2; q++) {
+            final tt = ((t * 1.6) + q / 2) % 1.0;
+            canvas.drawCircle(lc, R * (1 + tt * 2.2), Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = alpha(lamps[k], 0.6 * (1 - tt)));
+          }
+        }
       }
-      softGlow(canvas, c, R, alpha(sig, 0.8), R * 0.5);
-    } else if (playing && s.rs == ReactionModel.waiting) {
-      final k = 0.5 + 0.5 * math.sin(s.time * 3);
-      canvas.drawCircle(c, R * (1.08 + 0.05 * k), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = alpha(const Color(0xFFFF4D6A), 0.35 + 0.3 * k));
+      canvas.drawCircle(
+        lc,
+        R,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(-0.3, -0.35),
+            colors: [lighten(colr, lit ? 0.35 : 0.08), colr],
+          ).createShader(Rect.fromCircle(center: lc, radius: R)),
+      );
+      canvas.drawCircle(lc.translate(-R * 0.3, -R * 0.35), R * 0.22, Paint()..color = alpha(Colors.white, lit ? 0.7 : 0.15));
     }
-    canvas.drawCircle(c, R + 6, Paint()..color = Colors.white);
-    canvas.drawCircle(
-      c,
-      R,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.35),
-          colors: [lighten(sig, 0.3), sig, darken(sig, 0.3)],
-          stops: const [0, 0.6, 1],
-        ).createShader(Rect.fromCircle(center: c, radius: R)),
-    );
-    if (playing && s.rs == ReactionModel.decoy) {
-      paintText(canvas, '!', c, size: R * 1.1, color: Colors.white);
-    } else if (playing && s.rs == ReactionModel.go) {
-      final b = R * 0.55;
-      final bolt = Path()
-        ..moveTo(c.dx + b * 0.15, c.dy - b)
-        ..lineTo(c.dx - b * 0.55, c.dy + b * 0.12)
-        ..lineTo(c.dx - b * 0.02, c.dy + b * 0.12)
-        ..lineTo(c.dx - b * 0.2, c.dy + b)
-        ..lineTo(c.dx + b * 0.6, c.dy - b * 0.2)
-        ..lineTo(c.dx + b * 0.06, c.dy - b * 0.2)
-        ..close();
-      canvas.drawPath(bolt, Paint()..color = Colors.white);
+    // نهاية الجولة: الحلقة بلون الفايز
+    if (playing && s.rs == ReactionModel.roundEnd && s.roundWinner >= 0) {
+      canvas.drawRRect(house.inflate(4), Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = C.players[s.roundWinner]);
     }
   }
 

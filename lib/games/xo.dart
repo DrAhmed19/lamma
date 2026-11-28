@@ -209,14 +209,37 @@ class _XoPainter extends CustomPainter {
     final m = s.m;
 
     final b = s.boardRect;
-    final panel = RRect.fromRectAndRadius(b.inflate(14), const Radius.circular(30));
-    canvas.drawRRect(panel.shift(const Offset(0, 7)), Paint()..color = darken(kWorld['xo']!, 0.3));
-    canvas.drawRRect(panel, Paint()..color = Colors.white);
+    // لوحة لعبة بلاستيك بحافة سميكة وظل
+    final world = kWorld['xo']!;
+    final panel = RRect.fromRectAndRadius(b.inflate(16), const Radius.circular(34));
+    canvas.drawRRect(panel.shift(const Offset(0, 16)), Paint()..color = alpha(Colors.black, 0.18));
+    canvas.drawRRect(panel.shift(const Offset(0, 9)), Paint()..color = darken(world, 0.35));
+    canvas.drawRRect(
+      panel,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFFFFF), Color(0xFFE6EDF7)],
+        ).createShader(panel.outerRect),
+    );
+    canvas.drawRRect(panel.deflate(3), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = alpha(Colors.white, 0.9));
     if (m.ultimate) {
       _ultimate(canvas, m, b);
     } else {
-      _grid(canvas, b, 1, math.max(5.0, b.width / 3 * 0.05), const Color(0xFFD6E0EE));
       final cs = b.width / 3;
+      // 9 خانات محفورة
+      for (var i = 0; i < 9; i++) {
+        final cr = Rect.fromLTWH(b.left + cs * (i % 3), b.top + cs * (i ~/ 3), cs, cs).deflate(cs * 0.05);
+        final rr = RRect.fromRectAndRadius(cr, Radius.circular(cs * 0.2));
+        final win = m.winLine?.contains(i) ?? false;
+        canvas.drawRRect(rr, Paint()..color = win ? alpha(C.players[m.board[i] < 0 ? 0 : m.board[i]], 0.18) : const Color(0xFFDDE6F2));
+        // ظل داخلي فوق (الخانة غاطسة)
+        canvas.save();
+        canvas.clipRRect(rr);
+        canvas.drawRRect(rr.shift(Offset(0, cs * 0.05)), Paint()..color = win ? alpha(Colors.white, 0.5) : const Color(0xFFEDF2F9));
+        canvas.restore();
+      }
       Offset center(int i) => Offset(b.left + cs * (i % 3 + 0.5), b.top + cs * (i ~/ 3 + 0.5));
       final fade = m.fading;
       for (var i = 0; i < 9; i++) {
@@ -295,21 +318,33 @@ class _XoPainter extends CustomPainter {
     }
   }
 
+  /// قطعة إكس أو مجسّمة مثل الألعاب البلاستيك: ظل، سماكة أغمق، الوجه، ولمعة
   void _mark(Canvas canvas, Offset c, double r, int v, double t, Color color, double cs) {
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = cs * 0.12
-      ..strokeCap = StrokeCap.round;
-    if (v == 0) {
-      final t1 = clamp01(t * 2), t2 = clamp01(t * 2 - 1);
-      final a1 = c + Offset(-r, -r), b1 = c + Offset(r, r);
-      final a2 = c + Offset(r, -r), b2 = c + Offset(-r, r);
-      if (t1 > 0) canvas.drawLine(a1, Offset.lerp(a1, b1, t1)!, p);
-      if (t2 > 0) canvas.drawLine(a2, Offset.lerp(a2, b2, t2)!, p);
-    } else {
-      canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, math.pi * 2 * easeOutCubic(t), false, p);
+    final sw = cs * 0.15;
+    final depth = cs * 0.045;
+    final a = color.a;
+    void stroke(Offset off, Color col, double width) {
+      final p = Paint()
+        ..color = col
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round;
+      if (v == 0) {
+        final t1 = clamp01(t * 2), t2 = clamp01(t * 2 - 1);
+        final a1 = c + off + Offset(-r, -r), b1 = c + off + Offset(r, r);
+        final a2 = c + off + Offset(r, -r), b2 = c + off + Offset(-r, r);
+        if (t1 > 0) canvas.drawLine(a1, Offset.lerp(a1, b1, t1)!, p);
+        if (t2 > 0) canvas.drawLine(a2, Offset.lerp(a2, b2, t2)!, p);
+      } else {
+        canvas.drawArc(Rect.fromCircle(center: c + off, radius: r), -math.pi / 2, math.pi * 2 * easeOutCubic(t), false, p);
+      }
     }
+
+    final base = color.withValues(alpha: 1);
+    stroke(Offset(depth * 0.6, depth * 2.2), alpha(Colors.black, 0.16 * a), sw);
+    stroke(Offset(0, depth), alpha(darken(base, 0.3), a), sw);
+    stroke(Offset.zero, alpha(base, a), sw);
+    stroke(Offset(-sw * 0.12, -sw * 0.18), alpha(lighten(base, 0.35), a * 0.9), sw * 0.32);
   }
 
   void _winLine(Canvas canvas, Offset a, Offset z, double cs) {
