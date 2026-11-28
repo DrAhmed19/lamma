@@ -42,11 +42,14 @@ abstract class LoopState<T extends StatefulWidget> extends State<T>
     frame.value++;
     // أول ما توصل حالة السيرفر نعيد بناء الشاشة، حتى ما تبقى على "جارٍ الاتصال"
     // (قبل كانت تفتح بس بعد الإيقاف المؤقت لأن هو اللي يعيد البناء)
+    // انتباه: حتى بأول تكّة نعيد البناء إذا صارت جاهزة. البناء الأول صار قبل التكّة
+    // (والحالة بعدها ما واصلة)، فإذا وصلت قبل أول تكّة (الغرفة المحلية، ضد الكمبيوتر)
+    // كانت الشاشة تبقى على «جارٍ الاتصال» السودة لحد الإيقاف المؤقت.
     final r = ready;
     if (r != _wasReady) {
       final first = _wasReady == null;
       _wasReady = r;
-      if (!first && mounted) setState(() {});
+      if ((!first || r) && mounted) setState(() {});
     }
   }
 
