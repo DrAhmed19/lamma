@@ -124,7 +124,10 @@ double get netNow => _clock.elapsedMicroseconds / 1e6;
 /// الاتصال بغرفة. السيرفر هو اللي يدير اللعبة؛ هنا بس نعرض ونرسل الحركات.
 /// يرجع يتصل تلقائياً إذا انقطع، وبنفس المقعد.
 class RoomConn extends ChangeNotifier {
-  RoomConn._(this.code, this.name, this.server);
+  RoomConn._(this.code, this.name, this.server, {this.tv = false});
+
+  /// شاشة عرض (تلفزيون/حاسبة): تدخل بدون مقعد وتعرض الغرفة واللعبة كبيرة
+  final bool tv;
 
   final String code;
   final String name;
@@ -273,9 +276,9 @@ class RoomConn extends ChangeNotifier {
     return (jsonDecode(r.body) as Map)['code'] as String;
   }
 
-  static RoomConn join(String code, String name, {String? server}) {
-    final c = RoomConn._(code.toUpperCase(), name, server ?? kServer);
-    activeCode = c.code;
+  static RoomConn join(String code, String name, {String? server, bool tv = false}) {
+    final c = RoomConn._(code.toUpperCase(), name, server ?? kServer, tv: tv);
+    if (!tv) activeCode = c.code;
     c._connect();
     return c;
   }
@@ -311,7 +314,9 @@ class RoomConn extends ChangeNotifier {
         _attempt = 0;
         _lastRx = DateTime.now();
         // avoid = اللي حاظرهم (السيرفر يستعمله بالغرف العامة بس)
-        _send({'t': 'join', 'name': name, 'token': _token, 'avatar': Profile.I.avatar, 'avoid': Profile.I.blocked.keys.toList()});
+        _send(tv
+            ? {'t': 'join', 'tv': true}
+            : {'t': 'join', 'name': name, 'token': _token, 'avatar': Profile.I.avatar, 'avoid': Profile.I.blocked.keys.toList()});
       }).catchError((e) {
         netDebug = 'ws: ${e.toString().split('\n').first}';
         _onDrop(ch);
@@ -439,7 +444,7 @@ class RoomConn extends ChangeNotifier {
       case 'err':
         error = m['m'] as String?;
         if (error == 'banned') ban = NetBan.fromJson(m);
-        if (error == 'notfound' || error == 'full' || error == 'kicked' || error == 'name' || error == 'banned') {
+        if (error == 'notfound' || error == 'full' || error == 'kicked' || error == 'name' || error == 'banned' || error == 'tv') {
           status = RoomStatus.closed;
           _left = true;
           _ch?.sink.close();

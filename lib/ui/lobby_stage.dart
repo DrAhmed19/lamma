@@ -98,7 +98,7 @@ class _LobbyStageState extends State<LobbyStage> with SingleTickerProviderStateM
     // صفين إذا أكثر من 4 (الصف الورا أصغر شوية)
     final back = n > 4 ? n - (n / 2).ceil() : 0;
     final front = n - back;
-    return Column(children: [
+    return Column(mainAxisSize: MainAxisSize.min, children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: Container(

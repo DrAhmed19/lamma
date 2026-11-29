@@ -269,7 +269,11 @@ class _SpyState extends LoopState<SpyGame> {
   Widget _roleCard() {
     final spy = _isSpy;
     final String big, small;
-    if (me < 0 || m.out[me]) {
+    if (widget.room.tv) {
+      // شاشة العرض: المكان سري، فالشاشة تذكّرهم بس
+      big = 'كلٌّ يرى دوره على هاتفه';
+      small = 'والجاسوس لا يعرف المكان';
+    } else if (me < 0 || m.out[me]) {
       big = 'أنت تتفرّج';
       small = '';
     } else if (!show) {
@@ -316,7 +320,7 @@ class _SpyState extends LoopState<SpyGame> {
             ? 'دورك! اسأل أحدًا بصوتك ثم اضغط عليه'
             : 'الدور على ${session.nameOf(m.turn)}${m.prev >= 0 ? ' (سأله ${_name(m.prev)})' : ''}';
       case 'vote':
-        t = !_playing ? 'تتفرّج' : (_myVote < 0 ? 'اضغط على من تظنّه الجاسوس' : 'سُجّل صوتك، ويمكنك تغييره');
+        t = widget.room.tv ? 'صوّتوا من هواتفكم: من الجاسوس؟' : !_playing ? 'تتفرّج' : (_myVote < 0 ? 'اضغط على من تظنّه الجاسوس' : 'سُجّل صوتك، ويمكنك تغييره');
       default:
         t = m.guessBy == me ? 'اختر المكان (حزرة واحدة)' : 'انتظروا... ${session.nameOf(m.guessBy)} يحزر المكان';
     }

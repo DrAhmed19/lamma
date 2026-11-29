@@ -31,8 +31,12 @@ Future<void> check(bool Function() cond, String what, [int ms = 5000]) async {
 }
 
 class Client {
-  Client(this.name);
+  Client(this.name, {this.tv = false});
   final String name;
+
+  /// شاشة عرض (وضع التلفزيون)
+  final bool tv;
+  int states = 0;
   late WebSocket ws;
   Map<String, dynamic>? room, state;
   int seat = -1;
@@ -44,12 +48,15 @@ class Client {
     ws.listen((d) {
       final m = jsonDecode(d as String) as Map<String, dynamic>;
       if (m['t'] == 'room') room = m;
-      if (m['t'] == 'state') state = m['s'] as Map<String, dynamic>;
+      if (m['t'] == 'state') {
+        state = m['s'] as Map<String, dynamic>;
+        states++;
+      }
       if (m['t'] == 'you') seat = m['seat'] as int;
       if (m['t'] == 'emo') emos.add(m['i'] as int);
       if (m['t'] == 'err') errs.add(m['m'] as String);
     });
-    send({'t': 'join', 'name': name, 'token': '$name-tok'});
+    send(tv ? {'t': 'join', 'tv': true} : {'t': 'join', 'name': name, 'token': '$name-tok'});
   }
 
   void send(Map<String, dynamic> m) => ws.add(jsonEncode(m));
@@ -69,15 +76,27 @@ Future<void> main(List<String> args) async {
   a.send({'t': 'start'});
   await wait(500);
   await check(() => b.room?['started'] == true, 'guest sees match started');
+  // وضع التلفزيون: شاشة بدون مقعد تشوف الغرفة واللعبة، وما تگدر تتحكم
+  final tv = Client('tv', tv: true);
+  await tv.connect(base, code);
+  await check(() => tv.room?['started'] == true && tv.state != null, 'tv sees room and game');
+  await check(() => tv.seat == -1 && (a.room!['players'] as List).length == 2, 'tv takes no seat');
+  tv.send({'t': 'lobby'});
+  await wait(300);
+  await check(() => a.room?['started'] == true, 'tv cannot control the room');
+  final tvStates = tv.states;
   await until(() => b.room?['round'] != null);
   final r1 = b.room!['round'] as int;
   for (final mv in [[a, 0], [b, 3], [a, 1], [b, 4], [a, 2]]) {
     (mv[0] as Client).send({'t': 'in', 'd': {'m': 'put', 'i': mv[1]}});
     await until(() => ((mv[0] as Client).state?['board'] as List?)?[mv[1] as int] != -1);
   }
+  await check(() => tv.states > tvStates && (tv.state?['board'] as List?)?[2] != -1, 'tv follows the moves');
   a.send({'t': 'again'});
   await wait(500);
   await check(() => (b.room!['round'] as int) == r1 + 1, 'again bumps round on the internet server');
+  await check(() => (tv.room!['round'] as int) == r1 + 1, 'tv sees the new round');
+  await tv.ws.close();
 
   // رجوع للغرفة + تفاعل + بطولة
   a.send({'t': 'lobby'});

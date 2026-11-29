@@ -16,6 +16,9 @@ import '../logic/name_filter.dart';
 /// اتصال لاعب واحد
 abstract class LanPeer {
   int seat = -1;
+
+  /// شاشة عرض (تلفزيون/حاسبة): متفرج بدون مقعد
+  bool tv = false;
   void send(String data);
   void close(int code, String reason);
 }
@@ -162,7 +165,7 @@ class LanRoom {
   void _broadcast(Object m) {
     final s = m is String ? m : jsonEncode(m);
     for (final p in List.of(peers)) {
-      if (p.seat >= 0) _send(p, s);
+      if (p.seat >= 0 || p.tv) _send(p, s);
     }
   }
 
@@ -230,6 +233,7 @@ class LanRoom {
     if (!game.secret) return _broadcast(_stateMsg(ev));
     for (final p in List.of(peers)) {
       if (p.seat >= 0) _send(p, _stateMsg(ev, seats.indexOf(p.seat)));
+      if (p.tv) _send(p, _stateMsg(ev, -1));
     }
   }
 
@@ -409,6 +413,7 @@ class LanRoom {
       return;
     }
     if (msg['t'] == 'ping') return _send(peer, {'t': 'pong'});
+    if (msg['t'] == 'join' && msg['tv'] == true) return _onJoinTv(peer);
     if (msg['t'] == 'join') return _onJoin(peer, msg);
     final seat = peer.seat;
     if (seat < 0 || !players.containsKey(seat)) return;
@@ -553,6 +558,15 @@ class LanRoom {
         } catch (_) {}
         _syncLoop();
     }
+  }
+
+  /// شاشة عرض: بدون مقعد ولا اسم، وحد 3 شاشات (مثل السيرفر)
+  void _onJoinTv(LanPeer peer) {
+    if (!peer.tv && peers.where((p) => p.tv).length >= 3) return _send(peer, {'t': 'err', 'm': 'full'});
+    peer.tv = true;
+    _send(peer, {'t': 'you', 'seat': -1, 'tv': true});
+    _send(peer, _roomState());
+    if (started && g != null) _send(peer, _stateMsg(const [], -1));
   }
 
   void _onJoin(LanPeer peer, Map<String, dynamic> msg) {

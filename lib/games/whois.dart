@@ -292,6 +292,7 @@ class _WhoisState extends LoopState<WhoisGame> {
       case 'count':
         return 'استعدّوا... السؤال الأول قادم';
       case 'vote':
+        if (widget.room.tv) return 'صوّتوا من هواتفكم (سرًّا)';
         if (me < 0 || m.out[me]) return 'أنت تتفرّج';
         return _myVote < 0 ? 'اضغط على من تظنّه الأنسب (سرًّا)' : 'تم تسجيل صوتك، ويمكنك تغييره';
       default:

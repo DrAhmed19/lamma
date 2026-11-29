@@ -452,6 +452,11 @@ export class Room {
     return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment()?.seat ?? -1) >= 0);
   }
 
+  /// شاشات العرض (تلفزيون/حاسبة): متفرج بدون مقعد، تستقبل حالة الغرفة واللعبة بس
+  tvs() {
+    return this.ctx.getWebSockets().filter((ws) => ws.deserializeAttachment()?.tv === true);
+  }
+
   online() {
     const on = new Set(this.sockets().map((ws) => ws.deserializeAttachment().seat));
     for (const b of this.botSet ?? []) on.add(b);
@@ -467,6 +472,7 @@ export class Room {
   broadcast(data) {
     const s = typeof data === "string" ? data : JSON.stringify(data);
     for (const ws of this.sockets()) this.send(ws, s);
+    for (const ws of this.tvs()) this.send(ws, s);
   }
 
   notice(m, meta, seat) {
@@ -593,6 +599,7 @@ export class Room {
     if (!this.game.secret()) return this.broadcast(this.stateMsg(ev));
     const seats = this.matchSeats ?? [];
     for (const ws of this.sockets()) this.send(ws, this.stateMsg(ev, seats.indexOf(ws.deserializeAttachment().seat)));
+    for (const ws of this.tvs()) this.send(ws, this.stateMsg(ev, -1));
   }
 
   /// حالة لواحد (لمّن يدخل أو يرجع)
@@ -817,6 +824,7 @@ export class Room {
     }
     const me = ws.deserializeAttachment() ?? { seat: -1 };
 
+    if (msg.t === "join" && msg.tv === true) return this.onJoinTv(ws, meta);
     if (msg.t === "join") return this.onJoin(ws, meta, msg, pre);
     if (me.seat < 0 || meta.players[me.seat] === undefined) return;
 
@@ -1035,6 +1043,17 @@ export class Room {
         await this.report(meta);
         return;
     }
+  }
+
+  /// شاشة عرض: بدون مقعد ولا اسم. الغرف الخاصة بس، وحد 3 شاشات.
+  async onJoinTv(ws, meta) {
+    if (meta.public) return this.send(ws, { t: "err", m: "tv" });
+    const others = this.tvs().filter((w) => w !== ws);
+    if (others.length >= 3) return this.send(ws, { t: "err", m: "full" });
+    ws.serializeAttachment({ seat: -1, tv: true });
+    this.send(ws, { t: "you", seat: -1, tv: true });
+    this.send(ws, this.roomState(meta));
+    if (meta.started && (await this.ensureGame(meta))) this.send(ws, this.stateMsg("[]", -1));
   }
 
   async onJoin(ws, meta, msg, pre) {

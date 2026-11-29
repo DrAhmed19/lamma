@@ -52,7 +52,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final code = q['room'];
     if (code != null && code.length == 4) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) openInvite(context, code, gone: q['gone'] == '1');
+        if (!mounted) return;
+        // ?tv=1: الحاسبة/التلفزيون تفتح الغرفة كشاشة عرض مباشرة
+        if (q['tv'] == '1') {
+          openTv(context, code.toUpperCase());
+        } else {
+          openInvite(context, code, gone: q['gone'] == '1');
+        }
       });
     }
     // أندرويد: رابط /j/CODE فتح التطبيق (أول تشغيل أو والتطبيق مفتوح)
