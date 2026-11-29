@@ -159,6 +159,8 @@ class _QuizState extends LoopState<QuizGame> {
 
   Widget _onlineView() {
     final me = session.me;
+    // وضع التلفزيون: السؤال على الشاشة الكبيرة، وتلفوني أزرار الأجوبة بس (كبيرة)
+    if (widget.room?.controller == true) return _controllerView(me);
     // الشاشات القصيرة: أزرار أصغر، والسؤال يصغر إذا ما كفّى المكان (بدل ما يطلع برا)
     final short = MediaQuery.sizeOf(context).height < 680;
     return SafeArea(
@@ -177,6 +179,36 @@ class _QuizState extends LoopState<QuizGame> {
               Padding(
                 padding: EdgeInsets.only(bottom: short ? 7 : 10),
                 child: _option(me, a, height: short ? 50 : 60, fontSize: short ? 17 : 19),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _controllerView(int me) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(60, 12, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _progress(),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.tv_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 6),
+              Flexible(child: Text('السؤال على الشاشة الكبيرة', textAlign: TextAlign.center, style: body(16, weight: FontWeight.w800, color: Colors.white))),
+            ]),
+            const SizedBox(height: 6),
+            Text('نقاطك: ${m.score[me]}', textAlign: TextAlign.center, style: display(22, color: Colors.white)),
+            const SizedBox(height: 12),
+            for (var a = 0; a < 4; a++)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: LayoutBuilder(builder: (context, c) => _option(me, a, height: c.maxHeight, fontSize: 22)),
+                ),
               ),
           ],
         ),
@@ -288,7 +320,7 @@ class _QuizState extends LoopState<QuizGame> {
     final badge = const [Color(0xFF3B82F6), Color(0xFFFF9F1C), Color(0xFF2FBF71), Color(0xFFFF5C8A)][a];
     final locked = p < 0 || m.reveal || m.answers[p] >= 0;
     // دائرة الحرف: إذا الارتفاع مفتوح (جهاز واحد) حجم ثابت
-    final dot = height.isFinite ? height * 0.6 : 30.0;
+    final dot = height.isFinite ? (height * 0.6).clamp(0.0, 56.0) : 30.0;
     return Pressable(
       onTap: locked ? null : () => _answer(p, a),
       scale: 0.97,

@@ -351,12 +351,20 @@ class _WhoisState extends LoopState<WhoisGame> {
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 350),
           transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: c)),
-          child: Text(
-            m.phase == 'count' ? 'منو بينا؟' : m.current.$1,
-            key: ValueKey('${m.phase == 'count'}${m.qi}'),
-            textAlign: TextAlign.center,
-            style: display(m.phase == 'count' ? 46 : 34, shadows: [Shadow(color: alpha(C.accent, 0.6), blurRadius: 20)]),
-          ),
+          child: widget.room.controller && m.phase != 'count'
+              // وضع التلفزيون: السؤال على الشاشة الكبيرة، والتلفون للتصويت بس
+              ? Text(
+                  '📺 السؤال على الشاشة الكبيرة',
+                  key: const ValueKey('tv'),
+                  textAlign: TextAlign.center,
+                  style: body(20, weight: FontWeight.w800, color: Colors.white),
+                )
+              : Text(
+                  m.phase == 'count' ? 'منو بينا؟' : m.current.$1,
+                  key: ValueKey('${m.phase == 'count'}${m.qi}'),
+                  textAlign: TextAlign.center,
+                  style: display(m.phase == 'count' ? 46 : 34, shadows: [Shadow(color: alpha(C.accent, 0.6), blurRadius: 20)]),
+                ),
         ),
         if (m.phase == 'vote') ...[
           const SizedBox(height: 10),

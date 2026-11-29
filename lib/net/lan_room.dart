@@ -192,6 +192,7 @@ class LanRoom {
       'seats': seats,
       'out': out,
       'ending': endAt != 0,
+      'tvs': peers.where((p) => p.tv).length,
       'autoIn': 0,
       'tour': tour == null
           ? null
@@ -568,7 +569,7 @@ class LanRoom {
     if (!peer.tv && peers.where((p) => p.tv).length >= 3) return _send(peer, {'t': 'err', 'm': 'full'});
     peer.tv = true;
     _send(peer, {'t': 'you', 'seat': -1, 'tv': true});
-    _send(peer, _roomState());
+    _sendRoom();
     if (started && g != null) _send(peer, _stateMsg(const [], -1));
   }
 
@@ -628,6 +629,7 @@ class LanRoom {
     final seat = peer.seat;
     peer.seat = -1;
     peers.remove(peer);
+    if (peer.tv) return _sendRoom();
     if (seat < 0 || !players.containsKey(seat)) return;
     if (!_online().contains(seat)) {
       gone[seat] = _now;

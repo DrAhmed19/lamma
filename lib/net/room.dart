@@ -157,6 +157,12 @@ class RoomConn extends ChangeNotifier {
   /// أكثر عدد لاعبين بالغرفة (صاحب الغرفة يحدده)
   int cap = 8;
 
+  /// شاشات العرض المتصلة (وضع التلفزيون)
+  int tvs = 0;
+
+  /// أنا لاعب وأكو شاشة كبيرة: تلفوني «ذراع» (الأزرار بس، واللعبة على الشاشة)
+  bool get controller => tvs > 0 && !tv && me >= 0;
+
   /// الغرف العامة: المقاعد اللي وافقت على "مرة ثانية"
   List<int> votes = const [];
 
@@ -418,6 +424,7 @@ class RoomConn extends ChangeNotifier {
         seats = [for (final s in m['seats'] as List) s as int];
         out = [for (final s in m['out'] as List) s as int];
         ending = m['ending'] == true;
+        tvs = (m['tvs'] as num?)?.toInt() ?? 0;
         players = [
           for (final p in m['players'] as List)
             NetPlayer(p['seat'] as int, p['name'] as String, p['on'] == true, p['avatar'] as String? ?? '', p['pid'] as String? ?? '', p['bot'] == true),

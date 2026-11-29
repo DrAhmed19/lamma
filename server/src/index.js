@@ -533,6 +533,7 @@ export class Room {
       seats: meta.seats,
       out: meta.out,
       ending: !!meta.endAt,
+      tvs: this.tvs().length, // شاشات العرض المتصلة (وضع التلفزيون)
       votes: meta.votes ?? [], // الغرف العامة: منو وافق على "مرة ثانية"
       autoIn: meta.autoAt ? Math.max(0, meta.autoAt - Date.now()) : 0,
       tour: meta.tour,
@@ -1087,7 +1088,8 @@ export class Room {
     if (others.length >= 3) return this.send(ws, { t: "err", m: "full" });
     ws.serializeAttachment({ seat: -1, tv: true });
     this.send(ws, { t: "you", seat: -1, tv: true });
-    this.send(ws, this.roomState(meta));
+    // الكل يعرف إن أكو شاشة (التلفونات تصير أذرع)
+    this.broadcast(this.roomState(meta));
     if (meta.started && (await this.ensureGame(meta))) this.send(ws, this.stateMsg("[]", -1));
   }
 
@@ -1159,6 +1161,8 @@ export class Room {
     const me = ws.deserializeAttachment() ?? { seat: -1 };
     ws.serializeAttachment({ seat: -1 });
     const meta = await this.meta();
+    // شاشة عرض طلعت: بس نبلّغ الباقين بالعدد الجديد
+    if (meta && me.tv) return this.broadcast(this.roomState(meta));
     if (!meta || me.seat < 0 || meta.players[me.seat] === undefined) return;
     if (!this.online().has(me.seat)) {
       meta.gone[me.seat] = Date.now();

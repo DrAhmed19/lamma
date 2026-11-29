@@ -13,6 +13,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamma/core/profile.dart';
 import 'package:lamma/core/sfx.dart';
+import 'package:lamma/games/registry.dart';
 import 'package:lamma/net/lan.dart';
 import 'package:lamma/net/room.dart';
 import 'package:lamma/ui/theme.dart';
@@ -42,14 +43,14 @@ class Bot {
   Map<String, dynamic>? room;
   int seat = -1;
 
-  Future<void> connect(int port, String code) async {
+  Future<void> connect(int port, String code, {bool tv = false}) async {
     ws = await WebSocket.connect('ws://127.0.0.1:$port/ws/$code');
     ws.listen((d) {
       final m = jsonDecode(d as String) as Map<String, dynamic>;
       if (m['t'] == 'room') room = m;
       if (m['t'] == 'you') seat = m['seat'] as int;
     }, onError: (_) {});
-    send({'t': 'join', 'name': name, 'token': '$name-tok', 'avatar': '🐱'});
+    send(tv ? {'t': 'join', 'tv': true} : {'t': 'join', 'name': name, 'token': '$name-tok', 'avatar': '🐱'});
   }
 
   void send(Map<String, dynamic> m) {
@@ -65,7 +66,7 @@ Future<void> shot(WidgetTester t, GlobalKey key, String name) async {
   if (dir == null) return;
   await t.runAsync(() async {
     final b = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-    final img = await b.toImage(pixelRatio: 0.5);
+    final img = await b.toImage(pixelRatio: name.startsWith('pad_') ? 1 : 0.5);
     File('$dir/$name.png').writeAsBytesSync((await img.toByteData(format: ImageByteFormat.png))!.buffer.asUint8List());
   });
 }
@@ -149,6 +150,64 @@ void main() {
         }
         await t.pumpWidget(const SizedBox());
         await t.pump(const Duration(seconds: 1));
+        await real(t, 300);
+        await t.runAsync(host.stop);
+      });
+    }
+  }
+
+  // التلفون «ذراع»: أنا لاعب وأكو شاشة متصلة → السؤال ما يطلع عندي، بس الأزرار
+  for (final e in {'تلفون صغير': const Size(320, 568), 'تلفون': const Size(390, 844)}.entries) {
+    for (final (id, question) in [('quiz', 'ما عاصمة العراق؟'), ('whois', null)]) {
+      testWidgets('$id: التلفون ذراع ويا شاشة - ${e.key}', (t) async {
+        HttpOverrides.global = null;
+        t.view.physicalSize = e.value;
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final host = (await t.runAsync(LanHost.start))!;
+        final bots = [Bot('لاعب1'), Bot('لاعب2')];
+        final screen = Bot('شاشة');
+        await t.runAsync(() async {
+          for (final b in bots) {
+            await b.connect(host.port, host.code);
+            await Future.delayed(const Duration(milliseconds: 60));
+          }
+        });
+        final me = (await t.runAsync(() async => RoomConn.join(host.code, Profile.I.name, server: host.selfServer)))!;
+        await real(t, 200);
+        await t.runAsync(() => screen.connect(host.port, host.code, tv: true));
+        await real(t, 300);
+        expect(me.tvs, 1, reason: 'التلفون يعرف إن أكو شاشة');
+        bots.first.send({'t': 'cfg', 'game': id, 'crazy': false});
+        await real(t, 150);
+        bots.first.send({'t': 'start'});
+        await real(t, 400);
+        expect(me.controller, isTrue, reason: 'تلفوني صار ذراع');
+        final key = GlobalKey();
+        await t.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(
+          theme: buildTheme(),
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: gameById(id)!.online!(me),
+        )));
+        for (var i = 0; i < 40; i++) {
+          await real(t, 120);
+          await t.pump(const Duration(milliseconds: 150));
+        }
+        await shot(t, key, 'pad_${id}_${e.key}');
+        expect(find.textContaining('السؤال على الشاشة الكبيرة'), findsOneWidget, reason: 'السؤال على الشاشة مو بالتلفون');
+        if (question != null) expect(find.text(question), findsNothing, reason: 'نص السؤال ما يطلع بالتلفون');
+        for (final b in [...bots, screen]) {
+          await t.runAsync(() async => b.ws.close());
+        }
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+        await t.runAsync(() async => me.leave());
         await real(t, 300);
         await t.runAsync(host.stop);
       });

@@ -236,6 +236,7 @@ Future<void> main() async {
   await wait(300);
   check(tv.seat == -1 && tv.room?['started'] == true, 'tv joins without a seat and sees the room');
   check((a.room!['players'] as List).length == 4 && !(a.room!['players'] as List).any((p) => p['name'] == 'tv'), 'tv is not a player');
+  check(a.room?['tvs'] == 1, 'players know a tv is connected');
   final tvHands = tv.state?['hands'] as List?;
   check(tvHands != null && tvHands.every((h) => (h as List).every((t) => t == -1)), 'tv sees no hidden tiles');
   final tvBefore = tv.msgs.where((m) => m['t'] == 'state').length;
@@ -258,6 +259,7 @@ Future<void> main() async {
   await tv.ws.close();
   await wait();
   check(a.room?['started'] == true && (a.room!['players'] as List).length == 4, 'tv leaving changes nothing');
+  check(a.room?['tvs'] == 0, 'players know the tv left');
 
   // الكمبيوتر بالغرفة: صاحب الغرفة يضيفه، والمستوى ينحفظ، والكمبيوتر يلعب وحده
   final room2 = LanRoom('BOTS');

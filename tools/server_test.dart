@@ -81,6 +81,7 @@ Future<void> main(List<String> args) async {
   await tv.connect(base, code);
   await check(() => tv.room?['started'] == true && tv.state != null, 'tv sees room and game');
   await check(() => tv.seat == -1 && (a.room!['players'] as List).length == 2, 'tv takes no seat');
+  await check(() => a.room?['tvs'] == 1, 'players know a tv is connected');
   tv.send({'t': 'lobby'});
   await wait(300);
   await check(() => a.room?['started'] == true, 'tv cannot control the room');
@@ -97,6 +98,7 @@ Future<void> main(List<String> args) async {
   await check(() => (b.room!['round'] as int) == r1 + 1, 'again bumps round on the internet server');
   await check(() => (tv.room!['round'] as int) == r1 + 1, 'tv sees the new round');
   await tv.ws.close();
+  await check(() => a.room?['tvs'] == 0, 'players know the tv left');
 
   // رجوع للغرفة + تفاعل + بطولة
   a.send({'t': 'lobby'});

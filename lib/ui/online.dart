@@ -559,6 +559,70 @@ class _LobbyScreenState extends State<LobbyScreen> {
       );
 
   // بطاقة الدعوة مضغوطة: الرمز + أزرار بسطر، والـ QR بنافذة لمّن ينضغط
+  /// رابط شاشة العرض: بالإنترنت موقع لمّة، وبالشبكة المحلية عنوان التلفون المضيف
+  String get _tvLink => _local ? '$_link&tv=1' : roomTvLink(room.code);
+
+  void _showTv() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.tv_rounded, size: 48, color: L.ink),
+                const SizedBox(height: 6),
+                Text('اللعب على الشاشة الكبيرة', textAlign: TextAlign.center, style: display(26, color: L.ink)),
+                const SizedBox(height: 10),
+                Text(
+                  'افتح هذا الرابط في متصفح الحاسوب أو التلفزيون. ستظهر اللعبة كبيرة على الشاشة، وتصبح الهواتف أزرارًا للعب.',
+                  textAlign: TextAlign.center,
+                  style: body(15, weight: FontWeight.w700, color: L.muted),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: L.sky, borderRadius: BorderRadius.circular(14)),
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: SelectableText(_tvLink, textAlign: TextAlign.center, style: body(15, weight: FontWeight.w800, color: L.ink)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _local
+                      ? 'يجب أن يكون الحاسوب على شبكة Wi‑Fi نفسها.'
+                      : 'أو افتح موقع لمّة على الحاسوب، واضغط «الانضمام إلى صديق»، واكتب الرمز ${room.code}، ثم «اعرض الغرفة على هذه الشاشة».',
+                  textAlign: TextAlign.center,
+                  style: body(13.5, weight: FontWeight.w700, color: L.muted),
+                ),
+                const SizedBox(height: 14),
+                ChunkyButton(
+                  label: 'نسخ الرابط',
+                  icon: Icons.copy_rounded,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await Clipboard.setData(ClipboardData(text: _tvLink));
+                      _toast('تم نسخ الرابط');
+                    } catch (_) {
+                      _toast('تعذّر النسخ');
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _inviteCard() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -592,6 +656,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
             )
           else
             ChunkyButton(label: 'إرسال الدعوة', icon: Icons.share_rounded, filled: true, onTap: _share),
+          // وضع التلفزيون (الغرف الخاصة): شاشة كبيرة تعرض اللعبة والتلفونات أذرع
+          if (!room.isPublic) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: _showTv,
+              icon: Icon(room.tvs > 0 ? Icons.check_circle_rounded : Icons.tv_rounded, color: room.tvs > 0 ? const Color(0xFF2FBF71) : L.muted),
+              label: Text(
+                room.tvs > 0 ? 'الشاشة الكبيرة متصلة' : 'اعرض اللعبة على التلفزيون أو الحاسوب',
+                style: body(14, weight: FontWeight.w800, color: room.tvs > 0 ? const Color(0xFF2FBF71) : L.muted),
+              ),
+            ),
+          ],
           if (widget.lanHost != null) ...[
             const SizedBox(height: 8),
             Text('على شبكة Wi‑Fi نفسها · أبقِ التطبيق مفتوحًا طوال اللعب', textAlign: TextAlign.center, style: body(12, weight: FontWeight.w800, color: const Color(0xFFD9822B))),
