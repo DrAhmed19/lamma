@@ -194,14 +194,15 @@ class _QuizState extends LoopState<QuizGame> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: alpha(C.players[p], 0.15),
+              color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: alpha(C.players[p], m.answers[p] >= 0 && !m.reveal ? 1 : 0.4), width: 1.5),
+              border: Border.all(color: C.players[p], width: m.answers[p] >= 0 && !m.reveal ? 3 : 1.5),
+              boxShadow: [BoxShadow(color: alpha(C.players[p], 0.55), offset: const Offset(0, 3))],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_name(p), style: body(14, weight: FontWeight.w800)),
+                Text(_name(p), style: body(14, weight: FontWeight.w800, color: L.ink)),
                 const SizedBox(width: 8),
                 Text('${m.score[p]}', style: display(20, color: C.players[p])),
                 if (m.answers[p] >= 0 && !m.reveal) ...[
@@ -220,15 +221,15 @@ class _QuizState extends LoopState<QuizGame> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('السؤال ${m.qi + 1} من ${QuizModel.questions}', textAlign: TextAlign.center, style: body(14, color: C.muted)),
+        Text('السؤال ${m.qi + 1} من ${QuizModel.questions}', textAlign: TextAlign.center, style: body(14, color: Colors.white, weight: FontWeight.w700)),
         const SizedBox(height: 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
           child: LinearProgressIndicator(
             value: f,
             minHeight: 8,
-            backgroundColor: alpha(Colors.white, 0.08),
-            color: f < 0.3 ? const Color(0xFFFF4D6A) : const Color(0xFF8B6CFF),
+            backgroundColor: alpha(Colors.white, 0.28),
+            color: f < 0.3 ? const Color(0xFFFF4D6A) : const Color(0xFFFFD84D),
           ),
         ),
       ],
@@ -240,14 +241,14 @@ class _QuizState extends LoopState<QuizGame> {
     return Container(
       padding: EdgeInsets.all(big ? 22 : 12),
       decoration: BoxDecoration(
-        color: alpha(Colors.white, 0.07),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(big ? 24 : 18),
-        border: Border.all(color: alpha(Colors.white, 0.12)),
+        boxShadow: [BoxShadow(color: alpha(const Color(0xFF2A1670), 0.45), offset: Offset(0, big ? 6 : 4))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(q.$1, textAlign: TextAlign.center, style: body(big ? 24 : 16, weight: FontWeight.w800)),
+          Text(q.$1, textAlign: TextAlign.center, style: body(big ? 24 : 16, weight: FontWeight.w800, color: L.ink)),
           if (m.reveal && m.fastest >= 0) ...[
             const SizedBox(height: 8),
             Text('أسرع إجابة صحيحة: ${_name(m.fastest)} (+1)',
@@ -263,20 +264,26 @@ class _QuizState extends LoopState<QuizGame> {
     final q = m.current;
     final mine = p >= 0 && m.answers[p] == a;
     final correct = q.$3 == a;
-    var bg = alpha(Colors.white, 0.08);
-    var border = alpha(Colors.white, 0.18);
+    var bg = Colors.white;
+    var border = const Color(0xFFD9DEF0);
+    var ink = L.ink;
     if (m.reveal) {
       if (correct) {
-        bg = alpha(C.go, 0.35);
-        border = C.go;
+        bg = const Color(0xFF2FBF71);
+        border = const Color(0xFF1F9A57);
+        ink = Colors.white;
       } else if (mine) {
-        bg = alpha(const Color(0xFFFF4D6A), 0.3);
-        border = const Color(0xFFFF4D6A);
+        bg = const Color(0xFFFF5A6E);
+        border = const Color(0xFFD93A4F);
+        ink = Colors.white;
+      } else {
+        bg = alpha(Colors.white, 0.6);
       }
     } else if (mine) {
-      bg = alpha(C.players[p], 0.35);
+      bg = lighten(C.players[p], 0.78);
       border = C.players[p];
     }
+    final badge = const [Color(0xFF3B82F6), Color(0xFFFF9F1C), Color(0xFF2FBF71), Color(0xFFFF5C8A)][a];
     final locked = p < 0 || m.reveal || m.answers[p] >= 0;
     // دائرة الحرف: إذا الارتفاع مفتوح (جهاز واحد) حجم ثابت
     final dot = height.isFinite ? height * 0.6 : 30.0;
@@ -290,7 +297,8 @@ class _QuizState extends LoopState<QuizGame> {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: border, width: 1.6),
+          border: Border.all(color: border, width: mine && !m.reveal ? 3 : 1.5),
+          boxShadow: [BoxShadow(color: alpha(const Color(0xFF2A1670), 0.4), offset: const Offset(0, 4))],
         ),
         child: Row(
           children: [
@@ -298,12 +306,12 @@ class _QuizState extends LoopState<QuizGame> {
               width: dot,
               height: dot,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: alpha(Colors.white, 0.12), shape: BoxShape.circle),
-              child: Text(_letters[a], style: body(math.min(fontSize * 0.9, dot * 0.55), weight: FontWeight.w800)),
+              decoration: BoxDecoration(color: m.reveal && (correct || mine) ? Colors.white : badge, shape: BoxShape.circle),
+              child: Text(_letters[a], style: body(math.min(fontSize * 0.9, dot * 0.55), weight: FontWeight.w800, color: m.reveal && (correct || mine) ? ink : Colors.white)),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(q.$2[a], maxLines: 2, overflow: TextOverflow.ellipsis, style: body(fontSize, weight: FontWeight.w700)),
+              child: Text(q.$2[a], maxLines: 2, overflow: TextOverflow.ellipsis, style: body(fontSize, weight: FontWeight.w700, color: ink)),
             ),
             if (m.reveal && correct) const Icon(Icons.check_rounded, color: Colors.white),
           ],
@@ -320,7 +328,7 @@ class _QuizState extends LoopState<QuizGame> {
     return Column(
       children: [
         Expanded(child: RotatedBox(quarterTurns: 2, child: _half(top))),
-        Container(height: 2, color: alpha(Colors.white, 0.1)),
+        Container(height: 3, color: alpha(Colors.white, 0.45)),
         Expanded(child: _half(bottom)),
       ],
     );

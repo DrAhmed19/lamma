@@ -25,7 +25,6 @@ class SpyGame extends StatefulWidget {
 
 const _red = Color(0xFFFF4D6A);
 const _gold = Color(0xFFFFD34D);
-const _green = Color(0xFF5CE08A);
 
 class _SpyState extends LoopState<SpyGame> {
   late final OnlineSession<SpyModel> session = OnlineSession<SpyModel>(widget.room);
@@ -338,10 +337,10 @@ class _SpyState extends LoopState<SpyGame> {
         width: 92,
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
-          color: alpha(col, chosen || isTurn ? 0.32 : 0.15),
+          color: chosen ? lighten(_red, 0.85) : (isTurn ? lighten(_gold, 0.8) : Colors.white),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: alpha(chosen ? _red : (isTurn ? _gold : col), chosen || isTurn ? 1 : 0.45), width: chosen || isTurn ? 3 : 1.5),
-          boxShadow: isTurn ? [BoxShadow(color: alpha(_gold, 0.4), blurRadius: 16)] : null,
+          border: Border.all(color: chosen ? _red : (isTurn ? _gold : alpha(col, 0.55)), width: chosen || isTurn ? 3.5 : 2),
+          boxShadow: [BoxShadow(color: darken(chosen ? _red : (isTurn ? _gold : col), 0.35), offset: const Offset(0, 4))],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -354,12 +353,12 @@ class _SpyState extends LoopState<SpyGame> {
               child: Avatar(_avatarOf(p), size: 28),
             ),
             const SizedBox(height: 4),
-            Text(p == me ? '${session.nameOf(p)} (أنت)' : session.nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(12, weight: FontWeight.w800)),
+            Text(p == me ? '${session.nameOf(p)} (أنت)' : session.nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(12, weight: FontWeight.w800, color: L.ink)),
             SizedBox(
               height: 16,
               child: voted
-                  ? Text('صوّت', style: body(11, color: _green, weight: FontWeight.w700))
-                  : (isTurn ? Text('يسأل', style: body(11, color: _gold, weight: FontWeight.w700)) : null),
+                  ? Text('صوّت', style: body(11, color: const Color(0xFF1F9A57), weight: FontWeight.w700))
+                  : (isTurn ? Text('يسأل', style: body(11, color: const Color(0xFFB97A00), weight: FontWeight.w700)) : null),
             ),
           ],
         ),
@@ -452,17 +451,18 @@ class _SpyState extends LoopState<SpyGame> {
                   margin: const EdgeInsets.symmetric(vertical: 3),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: alpha(_colorOf(p), p == me ? 0.26 : 0.14),
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: alpha(m.spies.contains(p) ? _red : _colorOf(p), 0.7)),
+                    border: Border.all(color: m.spies.contains(p) ? _red : _colorOf(p), width: p == me ? 3 : 1.5),
+                    boxShadow: [BoxShadow(color: darken(_colorOf(p), 0.35), offset: const Offset(0, 3))],
                   ),
                   child: Row(
                     children: [
                       Avatar(_avatarOf(p), size: 28),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(p == me ? '${session.nameOf(p)} (أنت)' : session.nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, weight: FontWeight.w800))),
+                      Expanded(child: Text(p == me ? '${session.nameOf(p)} (أنت)' : session.nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, weight: FontWeight.w800, color: L.ink))),
                       if (m.spies.contains(p)) Text('🕵️ ', style: body(14)),
-                      Text('${m.total[p]}', style: display(22, color: _gold)),
+                      Text('${m.total[p]}', style: display(22, color: const Color(0xFFD99A00))),
                     ],
                   ),
                 ),

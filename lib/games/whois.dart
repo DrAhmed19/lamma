@@ -447,10 +447,10 @@ class _WhoisState extends LoopState<WhoisGame> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           decoration: BoxDecoration(
-            color: alpha(col, chosen || isTop ? 0.32 : (mine && m.phase == 'vote' ? 0.06 : 0.15)),
+            color: chosen || isTop ? lighten(isTop ? _gold : col, 0.82) : Colors.white,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: alpha(isTop ? _gold : col, chosen || isTop ? 1 : 0.45), width: chosen || isTop ? 3.5 : 1.5),
-            boxShadow: chosen || isTop ? [BoxShadow(color: alpha(isTop ? _gold : col, 0.45), blurRadius: 22)] : null,
+            border: Border.all(color: isTop ? _gold : (chosen ? col : alpha(col, 0.55)), width: chosen || isTop ? 4 : 2),
+            boxShadow: [BoxShadow(color: darken(isTop ? _gold : col, 0.35), offset: const Offset(0, 5))],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -466,7 +466,7 @@ class _WhoisState extends LoopState<WhoisGame> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(mine ? '${session.nameOf(p)} (أنت)' : session.nameOf(p),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: body(r.width < 120 ? 13 : 16, weight: FontWeight.w800)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: body(r.width < 120 ? 13 : 16, weight: FontWeight.w800, color: L.ink)),
               ),
               SizedBox(
                 height: 20,
@@ -474,9 +474,9 @@ class _WhoisState extends LoopState<WhoisGame> {
                     ? Row(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF5CE08A)),
                         const SizedBox(width: 3),
-                        Text('صوّت', style: body(12, color: const Color(0xFF5CE08A), weight: FontWeight.w700)),
+                        Text('صوّت', style: body(12, color: const Color(0xFF1F9A57), weight: FontWeight.w700)),
                       ])
-                    : (m.phase == 'reveal' && m.votes[p] == -1 && !m.away[p] ? Text('ممتنع', style: body(12, color: C.muted)) : null),
+                    : (m.phase == 'reveal' && m.votes[p] == -1 && !m.away[p] ? Text('ممتنع', style: body(12, color: L.muted)) : null),
               ),
             ],
           ),
@@ -619,10 +619,10 @@ class _WhoisState extends LoopState<WhoisGame> {
         margin: const EdgeInsets.symmetric(vertical: 5),
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: isStar ? 14 : 9),
         decoration: BoxDecoration(
-          color: alpha(isStar ? _gold : col, isStar ? 0.22 : (p == me ? 0.26 : 0.14)),
+          color: isStar ? lighten(_gold, 0.8) : Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: alpha(isStar ? _gold : col, isStar || p == me ? 0.95 : 0.4), width: isStar ? 3 : (p == me ? 2 : 1)),
-          boxShadow: isStar ? [BoxShadow(color: alpha(_gold, 0.35), blurRadius: 24)] : null,
+          border: Border.all(color: isStar ? _gold : alpha(col, p == me ? 1 : 0.55), width: isStar ? 3.5 : (p == me ? 3 : 1.5)),
+          boxShadow: [BoxShadow(color: darken(isStar ? _gold : col, 0.35), offset: const Offset(0, 4))],
         ),
         child: Row(
           children: [
@@ -645,14 +645,14 @@ class _WhoisState extends LoopState<WhoisGame> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(p == me ? '${session.nameOf(p)} (أنت)' : session.nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(15, weight: FontWeight.w800)),
-                  Text(isStar ? 'نجم اللمّة • ${_votes(m.total[p])}' : _votes(m.total[p]), style: body(12, color: isStar ? _gold : C.muted, weight: FontWeight.w700)),
+                  Text(p == me ? '${session.nameOf(p)} (أنت)' : session.nameOf(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(15, weight: FontWeight.w800, color: L.ink)),
+                  Text(isStar ? 'نجم اللمّة • ${_votes(m.total[p])}' : _votes(m.total[p]), style: body(12, color: isStar ? const Color(0xFFB97A00) : L.muted, weight: FontWeight.w700)),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             Flexible(
-              child: Text(m.finalTitleOf(p), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(isStar ? 28 : 22, color: _gold)),
+              child: Text(m.finalTitleOf(p), textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(isStar ? 28 : 22, color: isStar ? const Color(0xFFD99A00) : darken(col, 0.1))),
             ),
           ],
         ),

@@ -1318,17 +1318,17 @@ class _DominoState extends LoopState<DominoGame> {
   Widget _cover() {
     final p = m.turn;
     return Container(
-      color: const Color(0xFF071A14), // معتمة تماماً حتى ما تبين القطع
+      color: const Color(0xFF1B7A52), // معتمة تماماً (غير شفافة) حتى ما تبين القطع
       alignment: Alignment.center,
       padding: const EdgeInsets.all(30),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 64, height: 64, decoration: BoxDecoration(color: colorOf(p), shape: BoxShape.circle)),
+          Container(width: 72, height: 72, decoration: BoxDecoration(color: colorOf(p), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 5), boxShadow: [BoxShadow(color: alpha(Colors.black, 0.3), offset: const Offset(0, 5))])),
           const SizedBox(height: 16),
-          Text('دور ${nameOf(p)}', style: display(38, color: colorOf(p))),
+          Text('دور ${nameOf(p)}', style: display(38, color: Colors.white, shadows: [Shadow(color: alpha(Colors.black, 0.35), offset: const Offset(0, 3))])),
           const SizedBox(height: 6),
-          Text('سلّم الهاتف إلى ${nameOf(p)}، ولا ينظر غيره إلى القطع.', textAlign: TextAlign.center, style: body(16, color: C.muted)),
+          Text('سلّم الهاتف إلى ${nameOf(p)}، ولا ينظر غيره إلى القطع.', textAlign: TextAlign.center, style: body(16, color: Colors.white, weight: FontWeight.w700)),
           const SizedBox(height: 22),
           BigButton(label: 'أنا جاهز', icon: Icons.visibility_rounded, color: colorOf(p), onTap: () => setState(() => _readyFor = p)),
         ],

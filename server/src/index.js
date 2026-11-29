@@ -65,6 +65,21 @@ async function pidOf(token) {
   return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// حد لإنشاء الغرف والبحث السريع لكل عنوان IP (بذاكرة الـWorker، يكفي لإيقاف التخريب البسيط).
+// ما ينطبق محلياً (بدون IP). 6 غرف بالدقيقة و30 بحث سريع بالدقيقة.
+const hits = new Map();
+function limited(req, kind, max) {
+  const ip = req.headers.get("cf-connecting-ip");
+  if (!ip) return false;
+  const now = Date.now();
+  const k = kind + ip;
+  const a = (hits.get(k) ?? []).filter((t) => now - t < 60000);
+  a.push(now);
+  hits.set(k, a);
+  if (hits.size > 5000) for (const [kk, v] of hits) if (now - v[v.length - 1] > 60000) hits.delete(kk);
+  return a.length > max;
+}
+
 // مقارنة بزمن ثابت (حتى ما يتخمّن المفتاح من وقت الرد)
 function sameKey(a, b) {
   a = String(a);
@@ -101,6 +116,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
     if (url.pathname === "/new") {
+      if (limited(req, "new", 6)) return json({ error: "slow" }, 429);
       for (let i = 0; i < 8; i++) {
         const code = randomCode();
         const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -111,6 +127,7 @@ export default {
     }
 
     if (url.pathname === "/quick") {
+      if (limited(req, "quick", 30)) return json({ error: "slow" }, 429);
       // POST {game, dev, avoid}: dev = رقم الجهاز (حتى نتأكد من المنع)، avoid = اللي حاظرهم
       let body = {};
       if (req.method === "POST") {

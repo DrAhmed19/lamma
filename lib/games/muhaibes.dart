@@ -238,9 +238,10 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: alpha(c, t == m.holding ? 0.26 : 0.12),
+            color: t == m.holding ? lighten(c, 0.85) : Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: alpha(c, t == m.holding ? 0.9 : 0.4), width: t == m.holding ? 2 : 1),
+            border: Border.all(color: c, width: t == m.holding ? 3 : 1.5),
+            boxShadow: [BoxShadow(color: darken(c, 0.35), offset: const Offset(0, 4))],
           ),
           child: Row(
             children: [
@@ -250,10 +251,10 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
               ],
               Expanded(
                 child: Text(mine ? 'فريقك' : _teamNames[t],
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, weight: FontWeight.w800)),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, weight: FontWeight.w800, color: L.ink)),
               ),
               Text('${m.teamScore[t]}', style: display(28, color: c)),
-              Text(' / ${MuhaibesModel.target}', style: body(12, color: C.muted)),
+              Text(' / ${MuhaibesModel.target}', style: body(12, color: L.muted)),
             ],
           ),
         ),
