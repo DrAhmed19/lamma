@@ -34,7 +34,9 @@ const END_DELAY_DEFAULT = 4000; // بعد ما تخلص المباراة لأن 
 const AUTO_START_MS = 12 * 1000; // الغرف العامة: تبدي بعد 12 ثانية من وصول لاعبين
 const BOT_FILL_MS = 20 * 1000; // الغرف العامة: إذا واحد بس انتظر 20 ثانية، يكمّل وياه الكمبيوتر (مكتوب عليه «الكمبيوتر»)
 const FULL_START_MS = 5 * 1000; // الغرف العامة: إذا اكتملت، عدّ تنازلي 5 ثواني (يشوفون الخصم ويگدرون يطلعون)
-const SAVE_EVERY_MS = 2000;
+// حفظ حالة الألعاب السريعة (بس للرجوع إذا السيرفر نام). كل كتابة تنحسب من حد Cloudflare
+// المجاني (100 ألف صف باليوم)، فكل 10 ثواني وبس إذا تغيّرت
+const SAVE_EVERY_MS = 10000;
 const EMOJIS = 12; // عدد التفاعلات (القائمة بالتطبيق)
 
 /// أكثر عدد لاعبين لكل لعبة
@@ -287,7 +289,13 @@ export class Room {
     this.game = null; // اللعبة الشغالة (من logic.js)
     this.timer = null; // تكّات الألعاب السريعة
     this.lastSave = 0;
+    this.savedState = ""; // آخر حالة انحفظت (حتى ما نكتب نفس الشي)
+    this.alarmAt = 0; // آخر منبّه انحفظ
     this.overSeen = false;
+    // الـping يرد عليه Cloudflare مباشرة بدون ما يصحّي الغرفة (يوفر من حدود الطلبات والوقت)
+    try {
+      ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
+    } catch (_) {}
     this.lastEmo = {};
     // الأوقات تتغير بالمتغيرات للاختبار
     this.forfeitMs = Number(env.FORFEIT_MS ?? FORFEIT_DEFAULT);
@@ -347,13 +355,18 @@ export class Room {
     if (!meta.started) for (const t of Object.values(meta.gone)) at = Math.min(at, t + this.dropMs(meta) + 300);
     if (meta.endAt) at = Math.min(at, meta.endAt);
     if (meta.autoAt) at = Math.min(at, meta.autoAt);
-    await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 50));
+    at = Math.max(at, Date.now() + 50);
+    // نفس الموعد تقريباً (المنبّه بعده ما رن): ما نعيد الكتابة
+    if (this.alarmAt > Date.now() && Math.abs(at - this.alarmAt) < 1000) return;
+    this.alarmAt = at;
+    await this.ctx.storage.setAlarm(at);
   }
 
   async ensureGame(meta) {
     if (this.game || !meta.started) return this.game;
     const s = await this.ctx.storage.get("game");
     if (s) this.game = globalThis.lamma.restore(s);
+    this.savedState = s ?? "";
     this.matchSeats = meta.seats;
     this.prepBots(meta);
     return this.game;
@@ -396,7 +409,10 @@ export class Room {
   async saveGame() {
     if (!this.game) return;
     this.lastSave = Date.now();
-    await this.ctx.storage.put("game", this.game.state());
+    const s = this.game.state();
+    if (s === this.savedState) return;
+    this.savedState = s;
+    await this.ctx.storage.put("game", s);
   }
 
   // ------------------------------------------------------------ اتصالات
@@ -410,6 +426,7 @@ export class Room {
       await this.ctx.storage.deleteAll();
       this.stopLoop();
       this.game = null;
+      this.savedState = "";
       const pub = url.searchParams.get("public") === "1";
       await this.saveMeta({
         code: url.searchParams.get("code"),
@@ -626,7 +643,8 @@ export class Room {
   }
 
   startLoop() {
-    if (this.timer || !this.game) return;
+    // اللعبة خلصت: ماكو شي يتحرك، فما نخلي الغرفة صاحية تحفظ على الفاضي
+    if (this.timer || !this.game || this.game.over()) return;
     const hz = this.game.tickHz();
     if (hz <= 0) return;
     const dt = 1 / hz;
@@ -647,6 +665,11 @@ export class Room {
       if (steps > 0) this.sendState();
       if (now - this.lastSave > SAVE_EVERY_MS) this.saveGame();
       this.watchOver();
+      // خلصت: آخر حالة تنحفظ والحلقة توگف («مرة ثانية» ترجع تشغّلها)
+      if (this.game?.over()) {
+        this.stopLoop();
+        this.ctx.waitUntil(this.saveGame());
+      }
     }, 1000 / hz);
   }
 
@@ -1152,6 +1175,7 @@ export class Room {
   }
 
   async alarm() {
+    this.alarmAt = 0; // رن، فالجاي لازم ينكتب
     const meta = await this.meta();
     if (!meta) return;
     const now = Date.now();

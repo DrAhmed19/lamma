@@ -240,7 +240,8 @@ class LanRoom {
   void _flush() => _sendState();
 
   void _startLoop() {
-    if (_tick != null || g == null) return;
+    // اللعبة خلصت: ماكو شي يتحرك (مثل السيرفر)
+    if (_tick != null || g == null || g!.over) return;
     final hz = g!.tickHz;
     if (hz <= 0) return;
     final dt = 1 / hz;
@@ -262,6 +263,8 @@ class LanRoom {
       if (_botTick()) steps++;
       if (steps > 0) _sendState();
       _watchOver();
+      // خلصت: الحلقة توگف («مرة ثانية» ترجع تشغّلها)
+      if (game.over) _stopLoop();
     });
   }
 
