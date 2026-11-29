@@ -55,6 +55,9 @@ class _XoState extends LoopState<XoGame> {
   bool showOver = false;
   Rect boardRect = Rect.zero;
 
+  /// مكبّر اللوحة الفعّالة (إكس أو الكبيرة): نسخة كبيرة من المربع اللي لازم تلعب بيه، بنفس الشاشة وتنلمس
+  Rect magRect = Rect.zero;
+
   @override
   void dispose() {
     session.dispose();
@@ -113,6 +116,17 @@ class _XoState extends LoopState<XoGame> {
   void _down(PointerDownEvent e) {
     if (!ready || m.over || paused) return;
     final p = e.localPosition;
+    // المكبّر: ضغطة على خانة المربع الفعّال
+    if (m.ultimate && m.zone >= 0 && magRect != Rect.zero && magRect.contains(p)) {
+      final inner = magRect.deflate(_magPad);
+      if (inner.contains(p)) {
+        final c = ((p.dx - inner.left) / (inner.width / 3)).floor().clamp(0, 2);
+        final r = ((p.dy - inner.top) / (inner.height / 3)).floor().clamp(0, 2);
+        final i = m.zone * 9 + r * 3 + c;
+        if (m.legal(i) && !(session.online && m.turn != session.me) && !isBot(m.turn)) session.input(m.turn, {'m': 'put', 'i': i});
+      }
+      return;
+    }
     if (!boardRect.contains(p)) return;
     final n = m.ultimate ? 9 : 3;
     final cs = boardRect.width / n;
@@ -126,6 +140,8 @@ class _XoState extends LoopState<XoGame> {
     session.input(m.turn, {'m': 'put', 'i': i});
   }
 
+  static const _magPad = 14.0;
+
   /// منو تحت ومنو فوگ: أونلاين آني دائماً تحت
   int get bottom => session.online ? math.max(0, session.me) : 0;
 
@@ -137,8 +153,19 @@ class _XoState extends LoopState<XoGame> {
       child: LayoutBuilder(builder: (context, box) {
         final s = box.biggest;
         final big = ready && m.ultimate;
-        final side = math.min(big ? s.width - 44 : s.width * 0.88, s.height * (big ? 0.6 : 0.52));
+        var side = math.min(big ? s.width - 44 : s.width * 0.88, s.height * (big ? 0.6 : 0.52));
         boardRect = Rect.fromCenter(center: s.center(Offset.zero), width: side, height: side);
+        magRect = Rect.zero;
+        if (big) {
+          // الشاشة الطويلة: اللوحة فوق ومكبّر المربع الفعّال تحتها (بين الشارتين)
+          final edge = s.height * 0.07 + 58 + 8;
+          final room = s.height - 2 * edge;
+          final mag = math.min(math.min(230.0, s.width * 0.62), room - side - 44);
+          if (mag >= 130) {
+            boardRect = Rect.fromLTWH((s.width - side) / 2, edge + 4, side, side);
+            magRect = Rect.fromLTWH((s.width - mag) / 2, boardRect.bottom + 34, mag, mag);
+          }
+        }
         if (!ready) return const NetWaiting();
         final top = 1 - bottom;
         final online = session.online;
@@ -226,6 +253,7 @@ class _XoPainter extends CustomPainter {
     canvas.drawRRect(panel.deflate(3), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = alpha(Colors.white, 0.9));
     if (m.ultimate) {
       _ultimate(canvas, m, b);
+      if (s.magRect != Rect.zero) _magnifier(canvas, m);
     } else {
       final cs = b.width / 3;
       // 9 خانات محفورة
@@ -259,6 +287,37 @@ class _XoPainter extends CustomPainter {
       });
       final wl = m.winLine;
       if (wl != null) _winLine(canvas, center(wl[0]), center(wl[2]), cs);
+    }
+  }
+
+  /// نسخة كبيرة من المربع الفعّال: خانات كبيرة سهلة اللمس
+  void _magnifier(Canvas canvas, XoModel m) {
+    final r = s.magRect;
+    final panel = RRect.fromRectAndRadius(r, const Radius.circular(26));
+    final turnCol = C.players[m.turn];
+    final active = !m.over && m.zone >= 0 && m.big[m.zone] < 0;
+    canvas.drawRRect(panel.shift(const Offset(0, 9)), Paint()..color = darken(kWorld['xo']!, 0.35));
+    canvas.drawRRect(panel, Paint()..color = active ? const Color(0xFFFFFFFF) : alpha(Colors.white, 0.45));
+    if (active) {
+      canvas.drawRRect(panel.deflate(2), Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = alpha(turnCol, 0.55 + 0.25 * math.sin(s.time * 4)));
+    }
+    if (!active) {
+      if (!m.over) paintText(canvas, 'اختر أي مربع', r.center, size: 20, color: Colors.white, shadows: const [Shadow(color: Color(0x55000000), offset: Offset(0, 2))]);
+      return;
+    }
+    final z = m.zone;
+    final inner = r.deflate(_XoState._magPad);
+    final cs = inner.width / 3;
+    for (var c = 0; c < 9; c++) {
+      final cr = Rect.fromLTWH(inner.left + cs * (c % 3), inner.top + cs * (c ~/ 3), cs, cs).deflate(cs * 0.05);
+      final empty = m.board[z * 9 + c] < 0;
+      canvas.drawRRect(RRect.fromRectAndRadius(cr, Radius.circular(cs * 0.2)), Paint()..color = empty ? const Color(0xFFDDE6F2) : const Color(0xFFEDF2F9));
+    }
+    for (var c = 0; c < 9; c++) {
+      final v = m.board[z * 9 + c];
+      if (v < 0) continue;
+      final ctr = Offset(inner.left + cs * (c % 3 + 0.5), inner.top + cs * (c ~/ 3 + 0.5));
+      _mark(canvas, ctr, cs * 0.27, v, clamp01((s.time - s.placedAt[z * 9 + c]) / 0.28), C.players[v], cs);
     }
   }
 

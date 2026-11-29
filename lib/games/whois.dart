@@ -341,9 +341,9 @@ class _WhoisState extends LoopState<WhoisGame> {
       children: [
         Row(
           children: [
-            Text(m.phase == 'count' ? '' : 'السؤال ${m.qi + 1} من ${WhoisModel.questions}', style: body(14, color: C.muted, weight: FontWeight.w700)),
+            Text(m.phase == 'count' ? '' : 'السؤال ${m.qi + 1} من ${WhoisModel.questions}', style: body(15, color: Colors.white, weight: FontWeight.w800, )),
             const Spacer(),
-            if (m.phase == 'vote') Text('صوّت $voted من ${m.alive.length}', style: body(14, color: C.muted, weight: FontWeight.w700)),
+            if (m.phase == 'vote') Text('صوّت $voted من ${m.alive.length}', style: body(15, color: Colors.white, weight: FontWeight.w800)),
           ],
         ),
         const SizedBox(height: 6),

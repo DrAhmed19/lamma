@@ -241,18 +241,20 @@ class _QuizState extends LoopState<QuizGame> {
     return Container(
       padding: EdgeInsets.all(big ? 22 : 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        // السؤال غامق وأجوبته بيض: يتميز عنها فوراً
+        color: const Color(0xFF241A5E),
         borderRadius: BorderRadius.circular(big ? 24 : 18),
-        boxShadow: [BoxShadow(color: alpha(const Color(0xFF2A1670), 0.45), offset: Offset(0, big ? 6 : 4))],
+        border: Border.all(color: const Color(0xFFFFD84D), width: big ? 3 : 2.5),
+        boxShadow: [BoxShadow(color: alpha(Colors.black, 0.35), offset: Offset(0, big ? 6 : 4))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(q.$1, textAlign: TextAlign.center, style: body(big ? 24 : 16, weight: FontWeight.w800, color: L.ink)),
+          Text(q.$1, textAlign: TextAlign.center, style: body(big ? 25 : 17, weight: FontWeight.w800, color: Colors.white)),
           if (m.reveal && m.fastest >= 0) ...[
             const SizedBox(height: 8),
             Text('أسرع إجابة صحيحة: ${_name(m.fastest)} (+1)',
-                textAlign: TextAlign.center, style: body(big ? 15 : 12, color: C.players[m.fastest], weight: FontWeight.w700)),
+                textAlign: TextAlign.center, style: body(big ? 15 : 12, color: const Color(0xFFFFD84D), weight: FontWeight.w700)),
           ],
         ],
       ),
@@ -328,7 +330,8 @@ class _QuizState extends LoopState<QuizGame> {
     return Column(
       children: [
         Expanded(child: RotatedBox(quarterTurns: 2, child: _half(top))),
-        Container(height: 3, color: alpha(Colors.white, 0.45)),
+        // شريط بالنص: زر الإيقاف يجلس فيه (بدل ما يزيح المحتوى لليمين)
+        Container(height: 50, color: alpha(Colors.black, 0.18)),
         Expanded(child: _half(bottom)),
       ],
     );
@@ -336,7 +339,7 @@ class _QuizState extends LoopState<QuizGame> {
 
   Widget _half(List<int> ps) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(56, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

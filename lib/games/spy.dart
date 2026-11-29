@@ -92,6 +92,7 @@ class _SpyState extends LoopState<SpyGame> {
           Sfx.play(m.spiesWin == _isSpy ? 'win' : 'tick');
           Fx.big();
         case 'again':
+          crossed.clear();
           show = true;
           picked = -1;
           guessOpen = false;
@@ -105,7 +106,7 @@ class _SpyState extends LoopState<SpyGame> {
         Sfx.play('tick', volume: 0.5);
       }
     }
-    final sig = '${m.phase}|${m.turn}|${m.prev}|${m.votes}|${m.out}|${m.round}|${m.result}|${m.timeLeft.ceil()}|$show|$guessOpen|$picked|${m.place}|${m.spies}';
+    final sig = '${m.phase}|${m.turn}|${m.prev}|${m.votes}|${m.out}|${m.round}|${m.result}|${m.timeLeft.ceil()}|$show|$guessOpen|$picked|${m.place}|${m.spies}|${crossed.length}';
     if (sig != _sig) {
       _sig = sig;
       setState(() {});
@@ -216,6 +217,10 @@ class _SpyState extends LoopState<SpyGame> {
                                     _banner(),
                                     const SizedBox(height: 8),
                                     _players(),
+                                    if (_playing && (m.phase == 'play' || m.phase == 'vote')) ...[
+                                      const SizedBox(height: 14),
+                                      _placesBoard(),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -246,9 +251,14 @@ class _SpyState extends LoopState<SpyGame> {
       children: [
         Row(
           children: [
-            Text('الجولة ${m.round}', style: body(14, color: C.muted, weight: FontWeight.w700)),
+            Text('الجولة ${m.round}', style: body(15, color: Colors.white, weight: FontWeight.w800)),
             const Spacer(),
-            if (m.phase != 'count') Text(_clock(m.timeLeft), style: body(18, color: m.timeLeft < 15 ? _red : _gold, weight: FontWeight.w800)),
+            if (m.phase != 'count')
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: alpha(Colors.black, 0.25), offset: const Offset(0, 3))]),
+                child: Text(_clock(m.timeLeft), style: body(18, color: m.timeLeft < 15 ? _red : const Color(0xFFB97A00), weight: FontWeight.w800)),
+              ),
           ],
         ),
         Text(title, style: display(m.phase == 'count' ? 40 : 30, shadows: [Shadow(color: alpha(C.accent, 0.6), blurRadius: 18)])),
@@ -311,6 +321,42 @@ class _SpyState extends LoopState<SpyGame> {
         t = m.guessBy == me ? 'اختر المكان (حزرة واحدة)' : 'انتظروا... ${session.nameOf(m.guessBy)} يحزر المكان';
     }
     return Text(t, textAlign: TextAlign.center, style: body(16, weight: FontWeight.w800));
+  }
+
+  /// أماكن اللعبة كلها (ضغطة على مكان = تشطيبه إذا استبعدتَه)، حتى يتابع الجاسوس ويتذكر الباقي
+  final Set<int> crossed = {};
+
+  Widget _placesBoard() {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      decoration: BoxDecoration(color: alpha(Colors.black, 0.22), borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        children: [
+          Text('الأماكن الممكنة (اضغط لتشطب)', style: body(12.5, color: Colors.white, weight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (var i = 0; i < spyBank.length; i++)
+                GestureDetector(
+                  onTap: () => setState(() => crossed.contains(i) ? crossed.remove(i) : crossed.add(i)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: crossed.contains(i) ? alpha(Colors.white, 0.25) : Colors.white, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      spyBank[i],
+                      style: body(11.5, weight: FontWeight.w700, color: crossed.contains(i) ? alpha(Colors.white, 0.7) : L.ink).copyWith(decoration: crossed.contains(i) ? TextDecoration.lineThrough : null),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _players() {

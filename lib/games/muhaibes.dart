@@ -271,7 +271,11 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         children: [
-          Text(_status, textAlign: TextAlign.center, style: body(17, weight: FontWeight.w800)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: alpha(Colors.black, 0.3), offset: const Offset(0, 4))]),
+            child: Text(_status, textAlign: TextAlign.center, style: body(15, weight: FontWeight.w800, color: L.ink)),
+          ),
           if (timed) ...[
             const SizedBox(height: 6),
             SizedBox(
@@ -290,13 +294,11 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
     final c = _teamColors[team];
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: alpha(c, 0.07),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: alpha(c, 0.25)),
-      ),
-      child: LayoutBuilder(builder: (context, box) {
+      child: CustomPaint(
+        painter: _RugPainter(c, holding: team == m.holding),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth / math.max(1, ps.length);
         // قبضتين بالعرض (ويا المسافات) لازم يكفّن حتى بـ8 لاعبين على تلفون صغير
         final fist = (math.min(w / 2.3, box.maxHeight * 0.42)).clamp(16.0, 72.0);
@@ -306,6 +308,8 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
           ],
         );
       }),
+        ),
+      ),
     );
   }
 
@@ -322,17 +326,35 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
-          width: 34,
-          height: 34,
+          width: 38,
+          height: 38,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: alpha(col, 0.25), shape: BoxShape.circle, border: Border.all(color: col, width: 2)),
-          child: Avatar(room.avatarOfSeat(seat), size: 24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: col, width: 3),
+            boxShadow: [BoxShadow(color: alpha(Colors.black, 0.3), offset: const Offset(0, 3))],
+          ),
+          child: Avatar(room.avatarOfSeat(seat), size: 28),
         ),
-        const SizedBox(height: 2),
-        Text(_name(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(12, weight: FontWeight.w700)),
+        const SizedBox(height: 3),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), boxShadow: [BoxShadow(color: alpha(Colors.black, 0.25), offset: const Offset(0, 2))]),
+          child: Text(_name(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: body(11.5, weight: FontWeight.w800, color: L.ink)),
+        ),
         SizedBox(
-          height: 16,
-          child: role == null ? null : Text(role, style: body(11, weight: FontWeight.w800, color: _gold)),
+          height: 18,
+          child: role == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(color: _gold, borderRadius: BorderRadius.circular(9)),
+                    child: Text(role, style: body(11, weight: FontWeight.w800, color: const Color(0xFF5A3A00))),
+                  ),
+                ),
         ),
         const SizedBox(height: 4),
         Row(
@@ -385,18 +407,78 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
   }
 }
 
-/// خلفية دافية ثابتة (تنرسم مرة)
+/// خلفية: ديوانية دافية بنقش معينات خفيف (تنرسم مرة)
 class _Backdrop extends StatelessWidget {
   const _Backdrop();
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(center: const Alignment(0, -0.2), radius: 1.1, colors: [lighten(kWorld['muhaibes']!, 0.08), darken(kWorld['muhaibes']!, 0.4)]),
-      ),
-    );
+    return RepaintBoundary(child: CustomPaint(painter: _BackdropPainter()));
   }
+}
+
+class _BackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = kWorld['muhaibes']!;
+    final r = Offset.zero & size;
+    canvas.drawRect(r, Paint()..shader = RadialGradient(center: const Alignment(0, -0.1), radius: 1.2, colors: [lighten(w, 0.1), darken(w, 0.45)]).createShader(r));
+    // نقش معينات
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = alpha(Colors.white, 0.06);
+    const g = 46.0;
+    for (var y = -g; y < size.height + g; y += g) {
+      for (var x = -g; x < size.width + g; x += g) {
+        final o = (((y / g).round()) % 2 == 0) ? 0.0 : g / 2;
+        final c = Offset(x + o, y);
+        canvas.drawPath(Path()..moveTo(c.dx, c.dy - g * 0.32)..lineTo(c.dx + g * 0.32, c.dy)..lineTo(c.dx, c.dy + g * 0.32)..lineTo(c.dx - g * 0.32, c.dy)..close(), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BackdropPainter old) => false;
+}
+
+/// سجادة الفريق: بلون الفريق، حاشية بيضاء، نقش معينات، وتوهج إذا هو المخبّي
+class _RugPainter extends CustomPainter {
+  const _RugPainter(this.c, {this.holding = false});
+  final Color c;
+  final bool holding;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final rr = RRect.fromRectAndRadius(r.deflate(2), const Radius.circular(24));
+    if (holding) canvas.drawRRect(rr.inflate(3), Paint()..color = alpha(_gold, 0.9));
+    canvas.drawRRect(rr.shift(const Offset(0, 6)), Paint()..color = darken(c, 0.55));
+    canvas.drawRRect(
+      rr,
+      Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighten(c, 0.12), darken(c, 0.22)]).createShader(r),
+    );
+    canvas.save();
+    canvas.clipRRect(rr);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = alpha(Colors.white, 0.16);
+    const g = 30.0;
+    for (var y = 0.0; y < size.height + g; y += g) {
+      for (var x = 0.0; x < size.width + g; x += g) {
+        final o = (((y / g).round()) % 2 == 0) ? 0.0 : g / 2;
+        final m = Offset(x + o, y);
+        canvas.drawPath(Path()..moveTo(m.dx, m.dy - g * 0.3)..lineTo(m.dx + g * 0.3, m.dy)..lineTo(m.dx, m.dy + g * 0.3)..lineTo(m.dx - g * 0.3, m.dy)..close(), p);
+      }
+    }
+    canvas.restore();
+    canvas.drawRRect(rr.deflate(7), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = alpha(Colors.white, 0.75));
+    canvas.drawRRect(rr.deflate(12), Paint()..style = PaintingStyle.stroke..strokeWidth = 1.5..color = alpha(Colors.white, 0.35));
+  }
+
+  @override
+  bool shouldRepaint(_RugPainter old) => old.c != c || old.holding != holding;
 }
 
 /// شريط الوقت (يتحدث كل إطار بدون إعادة بناء الواجهة)
@@ -408,7 +490,7 @@ class _TimerBar extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
-    canvas.drawRRect(r, Paint()..color = alpha(Colors.white, 0.1));
+    canvas.drawRRect(r, Paint()..color = alpha(Colors.white, 0.25));
     final f = (s.m.timeLeft / total).clamp(0.0, 1.0);
     final c = f < 0.3 ? const Color(0xFFFF4D6A) : _gold;
     canvas.drawRRect(
@@ -432,18 +514,15 @@ class _RingIcon extends CustomPainter {
   bool shouldRepaint(_RingIcon old) => false;
 }
 
-/// خاتم ذهبي بفص
+/// خاتم ذهبي بفص أحمر ولمعة
 void _paintRing(Canvas canvas, Offset c, double r) {
-  canvas.drawCircle(
-    c,
-    r,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = r * 0.42
-      ..color = _gold,
-  );
-  canvas.drawCircle(c - Offset(r * 0.25, r * 0.25), r * 0.18, Paint()..color = alpha(Colors.white, 0.8));
-  canvas.drawCircle(c + Offset(0, -r * 1.05), r * 0.34, Paint()..color = const Color(0xFFE23A5A));
+  canvas.drawCircle(c.translate(0, r * 0.12), r, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.46..color = const Color(0xFF9C6A00));
+  canvas.drawCircle(c, r, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.42..color = _gold);
+  canvas.drawArc(Rect.fromCircle(center: c, radius: r), math.pi * 1.05, math.pi * 0.5, false, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.14..strokeCap = StrokeCap.round..color = alpha(Colors.white, 0.8));
+  final gem = c + Offset(0, -r * 1.05);
+  canvas.drawCircle(gem, r * 0.4, Paint()..color = const Color(0xFF8E1230));
+  canvas.drawCircle(gem, r * 0.32, Paint()..shader = const RadialGradient(center: Alignment(-0.3, -0.3), colors: [Color(0xFFFF6B88), Color(0xFFE23A5A)]).createShader(Rect.fromCircle(center: gem, radius: r * 0.32)));
+  canvas.drawCircle(gem.translate(-r * 0.1, -r * 0.1), r * 0.09, Paint()..color = alpha(Colors.white, 0.9));
 }
 
 /// قبضة (مسكّرة أو مفتوحة) مرسومة بالكود. تهتز إذا حرّكها الفريق المخبّي.
@@ -453,7 +532,6 @@ class _FistPainter extends CustomPainter {
   final int f;
   final Color sleeve;
 
-  static const _skin = Color(0xFFE8B48A);
   static const _skinDark = Color(0xFFB97F57);
 
   @override
@@ -478,7 +556,7 @@ class _FistPainter extends CustomPainter {
         RRect.fromRectAndRadius(Rect.fromLTWH(-w * 0.04, h * 0.02, w * 1.08, h * 0.96), Radius.circular(w * 0.3)),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
+          ..strokeWidth = 4
           ..color = alpha(_gold, pulse),
       );
     }
@@ -488,60 +566,71 @@ class _FistPainter extends CustomPainter {
       canvas.drawCircle(Offset(w / 2, h * 0.5), w * 0.62, Paint()..color = alpha(_gold, 0.12 + 0.08 * math.sin(s.time * 5)));
     }
 
-    // الكم بلون اللاعب
-    final cuff = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.2, h * 0.8, w * 0.6, h * 0.2), Radius.circular(w * 0.08));
-    canvas.drawRRect(cuff, Paint()..color = sleeve);
+    // ظل على الأرض
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.5, h * 0.93), width: w * 0.86, height: h * 0.1), Paint()..color = alpha(Colors.black, 0.28));
 
-    final fill = Paint()..color = _skin;
-    final edge = Paint()
+    // الكم بلون اللاعب مع خط أبيض
+    final cuff = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.16, h * 0.74, w * 0.68, h * 0.22), Radius.circular(w * 0.1));
+    canvas.drawRRect(cuff.shift(Offset(0, h * 0.02)), Paint()..color = darken(sleeve, 0.45));
+    canvas.drawRRect(cuff, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighten(sleeve, 0.2), sleeve]).createShader(cuff.outerRect));
+    canvas.drawLine(Offset(w * 0.2, h * 0.79), Offset(w * 0.8, h * 0.79), Paint()..color = alpha(Colors.white, 0.85)..strokeWidth = math.max(1.5, w * 0.045)..strokeCap = StrokeCap.round);
+
+    Paint skinPaint(Rect r) => Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFD2A8), Color(0xFFE8A878), Color(0xFFC98458)]).createShader(r);
+    final under = Paint()..color = _skinDark;
+    final seam = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.2, w * 0.035)
-      ..color = _skinDark;
+      ..strokeWidth = math.max(1.2, w * 0.03)
+      ..strokeCap = StrokeCap.round
+      ..color = alpha(const Color(0xFF8A5530), 0.7);
 
     if (!open) {
-      // قبضة مسكّرة: كف مدوّر + أربع مفاصل + إبهام
-      final palm = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.08, h * 0.22, w * 0.84, h * 0.6), Radius.circular(w * 0.26));
-      canvas.drawRRect(palm, fill);
-      canvas.drawRRect(palm, edge);
+      // قبضة مسكّرة: كف بتدرج، أربع مفاصل بارزة بخطوط ثني، وإبهام فوقهم، ولمعة
+      final palm = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.08, h * 0.2, w * 0.84, h * 0.6), Radius.circular(w * 0.3));
+      canvas.drawRRect(palm.shift(Offset(0, h * 0.025)), under);
+      canvas.drawRRect(palm, skinPaint(palm.outerRect));
       for (var i = 0; i < 4; i++) {
-        final c = Offset(w * (0.2 + i * 0.2), h * 0.28);
-        canvas.drawCircle(c, w * 0.12, fill);
-        canvas.drawCircle(c, w * 0.12, edge);
+        final c = Offset(w * (0.215 + i * 0.19), h * 0.3);
+        final rr = Rect.fromCircle(center: c, radius: w * 0.115);
+        canvas.drawCircle(c.translate(0, h * 0.015), w * 0.115, under);
+        canvas.drawCircle(c, w * 0.115, skinPaint(rr));
+        // خط الثني تحت كل إصبع
+        canvas.drawArc(Rect.fromCenter(center: c.translate(0, h * 0.09), width: w * 0.2, height: h * 0.13), 0.2, math.pi - 0.4, false, seam);
       }
-      final thumb = Path()
-        ..moveTo(w * 0.14, h * 0.55)
-        ..quadraticBezierTo(w * 0.5, h * 0.42, w * 0.7, h * 0.52);
-      canvas.drawPath(thumb, edge..strokeWidth = math.max(1.5, w * 0.05));
+      // الإبهام
+      canvas.drawLine(Offset(w * 0.2, h * 0.6), Offset(w * 0.66, h * 0.52), Paint()..color = under.color..strokeWidth = w * 0.21..strokeCap = StrokeCap.round);
+      canvas.drawLine(Offset(w * 0.2, h * 0.585), Offset(w * 0.66, h * 0.505), Paint()..shader = skinPaint(Rect.fromLTWH(w * 0.1, h * 0.4, w * 0.6, h * 0.3)).shader..strokeWidth = w * 0.2..strokeCap = StrokeCap.round);
+      canvas.drawLine(Offset(w * 0.3, h * 0.55), Offset(w * 0.55, h * 0.505), Paint()..color = alpha(Colors.white, 0.28)..strokeWidth = w * 0.05..strokeCap = StrokeCap.round);
+      canvas.drawOval(Rect.fromLTWH(w * 0.16, h * 0.23, w * 0.26, h * 0.07), Paint()..color = alpha(Colors.white, 0.28));
       // فريقي يعرف وين المحبس: لمعة ذهبية صغيرة
       if (hasRing && m.phase != 'reveal') {
-        canvas.drawCircle(Offset(w * 0.5, h * 0.66), w * 0.13, Paint()..color = alpha(_gold, 0.35));
-        _paintRing(canvas, Offset(w * 0.5, h * 0.66), w * 0.07);
+        canvas.drawCircle(Offset(w * 0.5, h * 0.68), w * 0.15, Paint()..color = alpha(_gold, 0.4));
+        _paintRing(canvas, Offset(w * 0.5, h * 0.68), w * 0.07);
       }
     } else {
-      // قبضة مفتوحة: كف وأصابع
+      // قبضة مفتوحة: كف وأصابع بتدرج
       final t = (s.time - (s.openAt[f] ?? -10)).clamp(0.0, 0.25) / 0.25;
       final spread = 0.6 + 0.4 * t;
-      final palm = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.14, h * 0.42, w * 0.72, h * 0.42), Radius.circular(w * 0.22));
+      final palm = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.14, h * 0.42, w * 0.72, h * 0.4), Radius.circular(w * 0.22));
       for (var i = 0; i < 4; i++) {
         final x = w * (0.24 + i * 0.17 * spread + (1 - spread) * 0.1);
-        final finger = RRect.fromRectAndRadius(Rect.fromLTWH(x - w * 0.07, h * (0.12 + (i == 0 || i == 3 ? 0.06 : 0)), w * 0.14, h * 0.4), Radius.circular(w * 0.07));
-        canvas.drawRRect(finger, fill);
-        canvas.drawRRect(finger, edge);
+        final finger = RRect.fromRectAndRadius(Rect.fromLTWH(x - w * 0.075, h * (0.1 + (i == 0 || i == 3 ? 0.07 : 0)), w * 0.15, h * 0.42), Radius.circular(w * 0.075));
+        canvas.drawRRect(finger.shift(Offset(0, h * 0.015)), under);
+        canvas.drawRRect(finger, skinPaint(finger.outerRect));
       }
-      final thumb = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.0, h * 0.5, w * 0.3, h * 0.14), Radius.circular(w * 0.07));
-      canvas.drawRRect(thumb, fill);
-      canvas.drawRRect(thumb, edge);
-      canvas.drawRRect(palm, fill);
-      canvas.drawRRect(palm, edge);
+      final thumb = RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.0, h * 0.5, w * 0.3, h * 0.15), Radius.circular(w * 0.075));
+      canvas.drawRRect(thumb.shift(Offset(0, h * 0.015)), under);
+      canvas.drawRRect(thumb, skinPaint(thumb.outerRect));
+      canvas.drawRRect(palm.shift(Offset(0, h * 0.02)), under);
+      canvas.drawRRect(palm, skinPaint(palm.outerRect));
       final revealed = m.phase == 'reveal' && m.ring == f;
       if (revealed) {
-        canvas.drawCircle(Offset(w * 0.5, h * 0.62), w * 0.3, Paint()..color = alpha(_gold, 0.3));
-        _paintRing(canvas, Offset(w * 0.5, h * 0.62), w * 0.13);
+        canvas.drawCircle(Offset(w * 0.5, h * 0.62), w * 0.32, Paint()..color = alpha(_gold, 0.35));
+        _paintRing(canvas, Offset(w * 0.5, h * 0.62), w * 0.14);
       } else if (m.opened[f]) {
         // طالعة: فارغة، نعتّمها شوية
         canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(0, h * 0.1, w, h * 0.8), Radius.circular(w * 0.2)),
-          Paint()..color = alpha(C.bg, 0.35),
+          RRect.fromRectAndRadius(Rect.fromLTWH(0, h * 0.08, w, h * 0.84), Radius.circular(w * 0.2)),
+          Paint()..color = alpha(const Color(0xFF3A1020), 0.4),
         );
       }
     }

@@ -556,11 +556,14 @@ class _DominoState extends LoopState<DominoGame> {
     return '${nameOf(s)} و${nameOf(s + 2)}';
   }
 
+  /// «ل» + الاسم (للكمبيوتر، لأحمد)
+  String _to(String n) => n.startsWith('ال') ? 'لل${n.substring(2)}' : 'ل$n';
+
   String get _status {
     if (m.phase == 'round') {
       final who = m.lastSide >= 0 ? sideName(m.lastSide) : '';
       return switch (m.lastKind) {
-        'domino' => '${nameOf(m.lastBy)} خلّص قطعه! +${m.lastPts} لـ$who',
+        'domino' => m.lastPts > 0 ? '${nameOf(m.lastBy)} خلّص قطعه! +${m.lastPts} ${_to(who)}' : '${nameOf(m.lastBy)} خلّص قطعه! بدون نقاط زيادة',
         'block' => 'تسكّرت! الأقل مجموعًا: $who +${m.lastPts}',
         _ => 'تسكّرت بالتعادل، لا نقاط',
       };
@@ -642,7 +645,10 @@ class _DominoState extends LoopState<DominoGame> {
           // الحجر المسحوب (فوق كل شي)
           if (ready) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _DragPainter(this)))),
           if (ready && boneyard) Positioned.fill(child: _boneyardPanel()),
-          if (ready && m.phase == 'round' && !m.over) Positioned.fill(child: _roundPanel()),
+          // نافذة الجولة تعتمد على الوقت (تتأخر لحظة)، فلازم تنبني من جديد كل إطار حتى تطلع من نفسها
+          // (قبل: تبقى فاضية لحد ما يصير setState من الإيقاف/الاستمرار والعبة تبين واقفة)
+          if (ready && m.phase == 'round' && !m.over)
+            Positioned.fill(child: ValueListenableBuilder<int>(valueListenable: frame, builder: (_, __, ___) => _roundPanel())),
           if (ready && online) NetBanner(session: session, players: m.players),
           if (ready && covered) Positioned.fill(child: _cover()),
           if (showOver)
