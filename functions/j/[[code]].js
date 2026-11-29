@@ -18,6 +18,10 @@ const GAMES = {
   pigeon: "الحمامة",
   reaction: "أسرع إصبع",
   quiz: "سؤال وجواب",
+  domino: "الدومينو",
+  muhaibes: "المحيبس",
+  whois: "منو بينا؟",
+  spy: "الجاسوس",
 };
 
 function esc(s) {

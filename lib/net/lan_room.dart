@@ -401,6 +401,7 @@ class LanRoom {
   void connect(LanPeer p) => peers.add(p);
 
   void message(LanPeer peer, String raw) {
+    if (raw.length > 16384) return; // حد لحجم الرسالة (مثل السيرفر)
     Map<String, dynamic> msg;
     try {
       msg = jsonDecode(raw) as Map<String, dynamic>;

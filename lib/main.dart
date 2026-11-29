@@ -13,6 +13,8 @@ Future<void> main() async {
   await Profile.I.load();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  // نحمّل الصور قبل أول عرض حتى ما تطلع بيضاء لحظة
+  await ImgFix.warm();
   ImgFix.I.start();
   runApp(const LammaApp());
 }

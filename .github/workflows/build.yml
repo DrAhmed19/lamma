@@ -90,7 +90,10 @@ jobs:
       - name: Build web
         run: |
           flutter build web --release --wasm --dart-define=BUILD=${GITHUB_SHA::7} --dart-define=SERVER=${{ needs.server.outputs.url }}
-          printf '/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: credentialless\n' > build/web/_headers
+          # رؤوس الحماية: ما يتحمّل بإطار موقع ثاني، ما يتخمّن نوع الملف، وما يرسل رابط الغرفة كمرجع
+          printf '/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: credentialless\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: frame-ancestors '"'"'none'"'"'\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\n' > build/web/_headers
+          # ما ننشر ملفات التصحيح (خرائط الكود والرموز)
+          find build/web \( -name '*.map' -o -name '*.symbols' \) -delete
           cat build/web/_headers
 
       # روابط الدعوة /j/CODE: دالة Pages (functions/) تقرا الغرفة من السيرفر وتطلع بطاقة واتساب.

@@ -65,6 +65,15 @@ async function pidOf(token) {
   return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// مقارنة بزمن ثابت (حتى ما يتخمّن المفتاح من وقت الرد)
+function sameKey(a, b) {
+  a = String(a);
+  b = String(b);
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+
 const cleanPids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string" && /^[0-9a-f]{16}$/.test(x)).slice(0, 100) : []);
 
 const cors = {
@@ -139,13 +148,13 @@ export default {
       let form = null;
       if (req.method === "POST") form = Object.fromEntries(new URLSearchParams(await req.text()));
       const given = form?.key ?? url.searchParams.get("key") ?? "";
-      if (!key || given !== key || !env.MOD) return new Response("not found", { status: 404 });
+      if (!key || !sameKey(given, key) || !env.MOD) return new Response("not found", { status: 404 });
       const mod = env.MOD.get(env.MOD.idFromName("mod"));
       if (form && url.pathname === "/admin/act") {
         await mod.fetch("https://mod/admin/act", { method: "POST", body: JSON.stringify({ pid: form.pid, act: form.act }) });
       }
       const data = await (await mod.fetch("https://mod/admin")).json();
-      return new Response(adminPage(data, key), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      return new Response(adminPage(data, key), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex, nofollow", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" } });
     }
 
     // هل أكو غرفة بهالكود؟ (حتى التطبيق يعرف يدوّر بالشبكة المحلية إذا ماكو)
@@ -758,11 +767,14 @@ export class Room {
 
   async webSocketMessage(ws, raw) {
     let msg;
+    // حد لحجم الرسالة (حماية من رسائل ضخمة)
+    if (typeof raw === "string" ? raw.length > 16384 : (raw?.byteLength ?? 0) > 16384) return;
     try {
       msg = JSON.parse(raw);
     } catch (_) {
       return;
     }
+    if (msg === null || typeof msg !== "object") return;
     if (msg.t === "ping") return this.send(ws, { t: "pong" });
 
     // الدخول: الرقم العام والمنع ينحسبون قبل ما نقرا حالة الغرفة.
