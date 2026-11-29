@@ -111,7 +111,19 @@ function randomCode() {
 }
 
 export default {
+  // أي خطأ (مثلاً حد Cloudflare اليومي للـDurable Objects) يرجع رسالته بدل صفحة 1101 الفاضية،
+  // حتى نعرف السبب من التطبيق أو من المتصفح
   async fetch(req, env) {
+    try {
+      return await handle(req, env);
+    } catch (e) {
+      return json({ error: "server", detail: String(e?.message ?? e).slice(0, 300) }, 500);
+    }
+  },
+};
+
+async function handle(req, env) {
+  {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
@@ -191,8 +203,8 @@ export default {
     }
 
     return json({ ok: true, name: "lamma-rooms" });
-  },
-};
+  }
+}
 
 // ================================================================ اللعب السريع
 
