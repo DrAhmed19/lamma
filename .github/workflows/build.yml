@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      url: ${{ steps.deploy.outputs.url }}
+      url: ${{ steps.pick.outputs.url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -62,6 +62,50 @@ jobs:
           export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$CF_ACCOUNT" | tr -d '[:space:]')"
           cd server
           printf '%s' "$ADMIN_KEY" | npx --yes wrangler@4 secret put ADMIN_KEY
+
+      # الجهاز الخاص (Oracle Cloud المجاني، server/selfhost): نفس كود السيرفر يشتغل بـ workerd بدون
+      # حدود Cloudflare اليومية. يشتغل بس إذا secrets موجودة: VM_HOST (عنوان IP) و VM_SSH_KEY (المفتاح الخاص).
+      # إذا موجود وشغال، الويب والـ APK يروحون عليه بدل Cloudflare.
+      - name: Deploy to own server
+        id: vm
+        continue-on-error: true
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          if [ -z "$VM_HOST" ] || [ -z "$VM_SSH_KEY" ]; then echo "ماكو جهاز خاص (VM_HOST)، نبقى على Cloudflare"; exit 0; fi
+          host="$(printf '%s' "$VM_HOST" | tr -d '[:space:]')"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" | tr -d '\r' > ~/.ssh/vm
+          chmod 600 ~/.ssh/vm
+          ssh-keyscan -T 20 "$host" >> ~/.ssh/known_hosts
+          S="ssh -i $HOME/.ssh/vm -o ConnectTimeout=20 ubuntu@$host"
+          $S 'test -f /opt/lamma/READY' || { echo "الجهاز بعده ما تجهّز (setup.sh)"; exit 1; }
+          rsync -az --delete --exclude node_modules --exclude .wrangler --exclude deploy.txt --exclude .dev.vars -e "ssh -i $HOME/.ssh/vm" server/ "ubuntu@$host:/opt/lamma/server/"
+          printf 'ADMIN_KEY=%s\n' "$ADMIN_KEY" | $S 'umask 077; cat > /opt/lamma/server/.dev.vars'
+          $S 'cd /opt/lamma/server && npm ci --no-audit --no-fund && sudo systemctl restart lamma'
+          url="https://$(printf '%s' "$host" | tr . -).sslip.io"
+          # نتأكد إنه شغال (ويسوّي غرفة) قبل ما نحطه بالتطبيق
+          ok=""
+          for i in $(seq 1 40); do
+            if curl -sf -m 10 "$url/new" | grep -q '"code"'; then ok=1; break; fi
+            sleep 3
+          done
+          [ -n "$ok" ] || { echo "الجهاز ما رد"; $S 'sudo systemctl status lamma --no-pager' || true; exit 1; }
+          echo "own server: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # الويب والـ APK: الجهاز الخاص إذا شغال، وإلا Cloudflare
+      - name: Pick server
+        id: pick
+        env:
+          VM_URL: ${{ steps.vm.outputs.url }}
+          CF_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          url="${VM_URL:-$CF_URL}"
+          echo "server for web/apk: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
   web:
     needs: server
