@@ -74,22 +74,23 @@ class _ReactionState extends LoopState<ReactionGame> {
     return [me, for (var i = 0; i < n; i++) if (i != me) i];
   }
 
-  String nameOfPlayer(int p) => online ? session.nameOf(p) : (isBot(p) ? 'الكمبيوتر' : C.playerNames[p]);
+  String nameOfPlayer(int p) => seatLabel(session, p);
 
   List<_Zone> zones(Size s) {
     final w = s.width, h = s.height;
-    final fl = !online;
+    // النص الفوق مقلوب للشخص اللي گاعد مقابل، بس الكمبيوتر ما يحتاج (نخليه مقروء إلي)
+    bool fl(int p) => !online && !isBot(p);
     if (n == 2) {
       return [
         _Zone(Rect.fromLTWH(0, h / 2, w, h / 2), false),
-        _Zone(Rect.fromLTWH(0, 0, w, h / 2), fl),
+        _Zone(Rect.fromLTWH(0, 0, w, h / 2), fl(1)),
       ];
     }
     final q = [
       _Zone(Rect.fromLTWH(w / 2, h / 2, w / 2, h / 2), false),
-      _Zone(Rect.fromLTWH(0, 0, w / 2, h / 2), fl),
+      _Zone(Rect.fromLTWH(0, 0, w / 2, h / 2), fl(1)),
       _Zone(Rect.fromLTWH(0, h / 2, w / 2, h / 2), false),
-      _Zone(Rect.fromLTWH(w / 2, 0, w / 2, h / 2), fl),
+      _Zone(Rect.fromLTWH(w / 2, 0, w / 2, h / 2), fl(3)),
     ];
     return q.sublist(0, n);
   }
@@ -152,6 +153,8 @@ class _ReactionState extends LoopState<ReactionGame> {
     return GameScaffold(
       onPause: openPause,
       room: widget.room,
+      // شخصين وجهاً لوجه على نفس الجهاز: الزر بنص الحافة (المكان المحايد)
+      splitScreen: !online && [for (var p = 0; p < n; p++) if (!isBot(p)) p].length > 1,
       child: LayoutBuilder(builder: (context, box) {
         size = box.biggest;
         if (!ready) return const NetWaiting();

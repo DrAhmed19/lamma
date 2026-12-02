@@ -113,6 +113,14 @@ class NetNotice {
   final String name;
 }
 
+/// السيرفر وصلناه بس رفض (مشغول، أو وصل حده اليومي): النت عند اللاعب سليم
+class ServerBusy implements Exception {
+  ServerBusy(this.status);
+  final int status;
+  @override
+  String toString() => 'server busy $status';
+}
+
 enum RoomStatus { connecting, online, reconnecting, closed }
 
 final _clock = Stopwatch()..start();
@@ -242,6 +250,7 @@ class RoomConn extends ChangeNotifier {
           body: jsonEncode({'game': game, 'dev': Profile.I.deviceId, 'avoid': Profile.I.blocked.keys.toList()}),
         )
         .timeout(const Duration(seconds: 10));
+    if (r.statusCode == 429 || r.statusCode >= 500) throw ServerBusy(r.statusCode);
     if (r.statusCode != 200) throw Exception('server ${r.statusCode}');
     final m = jsonDecode(r.body) as Map;
     if (m['error'] == 'banned') return QuickResult(null, ban: NetBan.fromJson(m));
@@ -269,6 +278,7 @@ class RoomConn extends ChangeNotifier {
 
   static Future<String> createRoom({String? server}) async {
     final r = await http.get(Uri.parse('${server ?? kServer}/new')).timeout(const Duration(seconds: 10));
+    if (r.statusCode == 429 || r.statusCode >= 500) throw ServerBusy(r.statusCode);
     if (r.statusCode != 200) throw Exception('server ${r.statusCode}');
     return (jsonDecode(r.body) as Map)['code'] as String;
   }

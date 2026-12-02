@@ -180,13 +180,14 @@ class _SetupState extends State<SetupScreen> {
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
                     child: Column(children: [
-                      _Pop(child: GameArt(g.id, fallback: g.icon, size: 104, radius: 28)),
-                      const SizedBox(height: 6),
+                      // الرأس صغير شوية حتى كل الاختيارات ووصف المستوى تبين بتلفون عادي بدون تمرير
+                      _Pop(child: GameArt(g.id, fallback: g.icon, size: 80, radius: 24)),
+                      const SizedBox(height: 4),
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(g.title, style: display(34, shadows: const [Shadow(color: Color(0x33000000), offset: Offset(0, 3))])),
+                        child: Text(g.title, style: display(30, shadows: const [Shadow(color: Color(0x33000000), offset: Offset(0, 3))])),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 12),
                       _card(
                         'كم شخص يلعب؟',
                         Row(children: [

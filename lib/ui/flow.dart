@@ -100,12 +100,14 @@ Future<void> createFriendsRoom(BuildContext context, {GameInfo? game}) async {
   String? server;
   LanHost? lan;
   String? onlineErr;
+  var busy = false;
   await withBusy(context, 'جارٍ تجهيز الغرفة...', () async {
     if (onlineAvailable) {
       try {
         code = await RoomConn.createRoom();
         return;
       } catch (e) {
+        busy = e is ServerBusy;
         onlineErr = e.toString().split('\n').first;
       }
     }
@@ -127,7 +129,9 @@ Future<void> createFriendsRoom(BuildContext context, {GameInfo? game}) async {
   if (code == null) {
     showMessage(
       context,
-      lanHostSupported
+      busy
+          ? 'خادم اللعب مشغول الآن. اتصالك سليم، حاول مرة أخرى بعد قليل.'
+          : lanHostSupported
           ? 'تعذّر إنشاء الغرفة. اتصل بالإنترنت أو بشبكة Wi‑Fi ثم حاول مرة أخرى.'
           : 'تعذّر إنشاء الغرفة. تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.',
       error: true,
@@ -149,15 +153,22 @@ Future<void> quickMatch(BuildContext context, GameInfo game) async {
     return;
   }
   QuickResult? res;
+  var busy = false;
   await withBusy(context, 'جارٍ البحث عن لاعبين...', () async {
     try {
       res = await RoomConn.quickRoom(game.id);
-    } catch (_) {}
+    } catch (e) {
+      busy = e is ServerBusy;
+    }
   });
   if (!context.mounted) return;
   final r = res;
   if (r == null) {
-    showMessage(context, 'تعذّر الاتصال. تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.', error: true);
+    showMessage(
+      context,
+      busy ? 'خادم اللعب مشغول الآن. اتصالك سليم، حاول مرة أخرى بعد قليل.' : 'تعذّر الاتصال. تحقّق من اتصالك بالإنترنت ثم حاول مرة أخرى.',
+      error: true,
+    );
     return;
   }
   // ممنوع من الإبلاغات

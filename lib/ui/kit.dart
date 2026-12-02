@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -213,9 +214,30 @@ class GlassIconButton extends StatelessWidget {
   }
 }
 
+/// اسم اللاعب [p] بكل الألعاب بنفس الطريقة: على الجهاز «أنت» إذا شخص واحد، والكمبيوتر
+/// «الكمبيوتر» (أو «كمبيوتر 2» إذا أكثر من واحد)، والباقي بأسماء الألوان. أونلاين: «أنت» واسمه.
+String seatLabel(Session s, int p) {
+  if (s is LocalSession) {
+    final bots = s.bots;
+    if (bots != null && p < bots.length && bots[p]) {
+      final k = bots.where((b) => b).length;
+      return k == 1 ? 'الكمبيوتر' : 'كمبيوتر ${bots.sublist(0, p + 1).where((b) => b).length}';
+    }
+    if (bots != null && bots.where((b) => !b).length == 1) return 'أنت';
+    return C.playerNames[p % C.playerNames.length];
+  }
+  return p == s.me ? 'أنت' : s.nameOf(p);
+}
+
+/// المسافة اللي يحتاجها زر الإيقاف بالزاوية العلوية (الألعاب تخلي هذا المكان فاضي)
+const kHudInset = 62.0;
+
 /// غلاف كل لعبة: خلفية + زر إيقاف + زر رجوع الجهاز يفتح الإيقاف.
 class GameScaffold extends StatelessWidget {
-  const GameScaffold({super.key, required this.child, required this.onPause, this.room, this.showPause = true});
+  const GameScaffold({super.key, required this.child, required this.onPause, this.room, this.showPause = true, this.splitScreen = false});
+
+  /// الشاشة منقسمة لشخصين وجهاً لوجه (النص الفوق مقلوب): الزر بنص الحافة (المكان المحايد)
+  final bool splitScreen;
   final Widget child;
   final VoidCallback onPause;
 
@@ -237,40 +259,47 @@ class GameScaffold extends StatelessWidget {
         body: Stack(
           children: [
             Positioned.fill(child: child),
-            Positioned(
-              left: 10,
+            // زر الإيقاف (والتفاعلات أونلاين) بنفس المكان بكل لعبة: الزاوية العلوية (يمين بالعربي)،
+            // برا الملعب. أي لعبة تخلي هذا المكان فاضي (kHudInset)
+            PositionedDirectional(
+              start: 10,
               top: 0,
-              bottom: 0,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (showPause)
-                      GlassIconButton(
-                        icon: Icons.pause_rounded,
-                        onTap: onPause,
-                        size: 42,
-                      ),
-                    if (room != null) ...[
-                      if (showPause) const SizedBox(height: 10),
-                      ReactButton(room: room!),
+              bottom: splitScreen ? 0 : null,
+              child: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.only(top: splitScreen ? 0 : 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (showPause)
+                        GlassIconButton(
+                          icon: Icons.pause_rounded,
+                          onTap: onPause,
+                          size: 42,
+                        ),
+                      if (room != null) ...[
+                        if (showPause) const SizedBox(height: 10),
+                        ReactButton(room: room!),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
             if (room != null) Positioned.fill(child: IgnorePointer(child: ReactLayer(room: room!))),
-            // عدّاد الأداء (مؤقت للتشخيص)
-            Positioned(
-              left: 8,
-              bottom: 6,
-              child: IgnorePointer(
-                child: ValueListenableBuilder<String>(
-                  valueListenable: perfText,
-                  builder: (_, t, __) => Text(t, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 10, color: Color(0x99FFFFFF))),
+            // عدّاد الأداء: بس بنسخة المطوّر (ما يطلع للاعبين)
+            if (kDebugMode)
+              Positioned(
+                left: 8,
+                bottom: 6,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: perfText,
+                    builder: (_, t, __) => Text(t, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 10, color: Color(0x99FFFFFF))),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

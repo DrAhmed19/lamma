@@ -102,13 +102,14 @@ class _QuizState extends LoopState<QuizGame> {
     session.input(p, {'m': 'ans', 'a': a});
   }
 
-  String _name(int p) => online ? session.nameOf(p) : (isBot(p) ? 'الكمبيوتر' : C.playerNames[p]);
+  String _name(int p) => seatLabel(session, p);
 
   @override
   Widget build(BuildContext context) {
     return GameScaffold(
       onPause: openPause,
       room: widget.room,
+      splitScreen: _split,
       child: !ready
           ? const NetWaiting()
           : Stack(
@@ -127,12 +128,12 @@ class _QuizState extends LoopState<QuizGame> {
                 Positioned.fill(
                   child: ValueListenableBuilder<int>(
                     valueListenable: frame,
-                    builder: (context, _, __) => m.counting ? const SizedBox() : (online ? _onlineView() : _localView()),
+                    builder: (context, _, __) => m.counting ? const SizedBox() : (_split ? _localView() : _onlineView(online ? session.me : _solo)),
                   ),
                 ),
                 if (m.counting)
                   Positioned.fill(
-                    child: Countdown(key: ValueKey('${m.startAt}'), paused: paused && !online, dual: !online, onDone: () {}),
+                    child: Countdown(key: ValueKey('${m.startAt}'), paused: paused && !online, dual: _split, onDone: () {}),
                   ),
                 if (online) NetBanner(session: session, players: m.players),
                 if (showOver)
@@ -140,7 +141,7 @@ class _QuizState extends LoopState<QuizGame> {
                     child: ResultOverlay(
                       winner: m.winner,
                       scores: m.score,
-                      dual: !online,
+                      dual: _split,
                       menuLabel: online ? 'الغرفة' : null,
                       onMenu: roomMenu(context, session),
                       session: session,
@@ -157,13 +158,22 @@ class _QuizState extends LoopState<QuizGame> {
 
   // ------------------------------------------------------------ أونلاين: الشاشة كلها إلي
 
-  Widget _onlineView() {
-    final me = session.me;
+  /// على الجهاز وشخص واحد بس (والباقي كمبيوتر): رقمه، والشاشة كلها إله مثل الأونلاين
+  int get _solo {
+    if (online) return -1;
+    final humans = [for (var p = 0; p < m.players; p++) if (!isBot(p)) p];
+    return humans.length == 1 ? humans.first : -1;
+  }
+
+  /// شخصين أو أكثر على نفس الجهاز: الشاشة نصّين متقابلين
+  bool get _split => !online && _solo < 0;
+
+  Widget _onlineView(int me) {
     // الشاشات القصيرة: أزرار أصغر، والسؤال يصغر إذا ما كفّى المكان (بدل ما يطلع برا)
     final short = MediaQuery.sizeOf(context).height < 680;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(60, short ? 8 : 12, 16, short ? 8 : 16),
+        padding: EdgeInsetsDirectional.fromSTEB(kHudInset, short ? 8 : 12, 16, short ? 8 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
