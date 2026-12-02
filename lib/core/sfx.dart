@@ -76,8 +76,14 @@ class Music {
   static AudioPlayer? _p;
   static String? _current;
 
+  /// شغالة هسة؟ ووقفناها لأن التطبيق راح للخلفية؟
+  static bool _playing = false, _bgPaused = false;
+
   static void play(String name, {double volume = 0.35}) {
     if (!Sfx.enabled) return;
+    _playing = true;
+    _bgPaused = false;
+    _held = false;
     if (WebAudio.available) {
       WebAudio.playMusic(name, volume);
       return;
@@ -99,9 +105,41 @@ class Music {
     }());
   }
 
-  static void pause() => WebAudio.available ? WebAudio.pauseMusic() : _safe((p) => p.pause());
-  static void resume() => WebAudio.available ? WebAudio.resumeMusic() : _safe((p) => p.resume());
-  static void stop() => WebAudio.available ? WebAudio.stopMusic() : _safe((p) => p.stop());
+  /// لعبة وگفت الموسيقى (قائمة الإيقاف): الرجوع من الخلفية ما يشغلها
+  static bool _held = false;
+
+  static void pause() {
+    _held = true;
+    _pause();
+  }
+
+  static void resume() {
+    _held = false;
+    if (_playing && !_bgPaused) _resume();
+  }
+
+  static void _pause() => WebAudio.available ? WebAudio.pauseMusic() : _safe((p) => p.pause());
+  static void _resume() => WebAudio.available ? WebAudio.resumeMusic() : _safe((p) => p.resume());
+  static void stop() {
+    _playing = false;
+    _bgPaused = false;
+    _held = false;
+    WebAudio.available ? WebAudio.stopMusic() : _safe((p) => p.stop());
+  }
+
+  /// التطبيق راح للخلفية (طلع للرئيسية، قفل الشاشة، بدّل تطبيق): الموسيقى توگف،
+  /// وترجع من نفس المكان لمّن يرجع. (قبل كانت تبقى تشتغل والتلفون بالجيب)
+  static void background(bool hidden) {
+    if (hidden) {
+      if (_playing && !_bgPaused) {
+        _bgPaused = true;
+        _pause();
+      }
+    } else if (_bgPaused) {
+      _bgPaused = false;
+      if (_playing && !_held && Sfx.enabled) _resume();
+    }
+  }
 
   static void _safe(Future<void> Function(AudioPlayer p) f) {
     final p = _p;

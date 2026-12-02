@@ -82,7 +82,12 @@ abstract class Session<M extends GameModel> {
 /// على نفس الجهاز: التطبيق يشغّل القواعد بنفسه
 class LocalSession<M extends GameModel> extends Session<M> {
   /// [bots]: مقاعد الكمبيوتر على نفس الجهاز (يلعب بـ botMove بمستوى [level] ويا تأخير طبيعي)
-  LocalSession(this.model, {this.bots, this.level = 1});
+  LocalSession(this.model, {this.bots, this.level = 1}) {
+    debugLast = this;
+  }
+
+  /// للاختبارات: آخر لعبة على الجهاز انفتحت
+  static LocalSession? debugLast;
 
   final List<bool>? bots;
   final int level;

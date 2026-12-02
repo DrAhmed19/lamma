@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/imgfix.dart';
 import 'core/profile.dart';
+import 'core/sfx.dart';
 import 'ui/home.dart';
 import 'ui/theme.dart';
 
@@ -16,8 +17,13 @@ Future<void> main() async {
   // نحمّل الصور قبل أول عرض حتى ما تطلع بيضاء لحظة
   await ImgFix.warm();
   ImgFix.I.start();
+  // الموسيقى توگف لمّن التطبيق يروح للخلفية وترجع لمّن يرجع (لكل الألعاب)
+  _life = AppLifecycleListener(onHide: () => Music.background(true), onShow: () => Music.background(false));
   runApp(const LammaApp());
 }
+
+// ignore: unused_element
+AppLifecycleListener? _life;
 
 class LammaApp extends StatelessWidget {
   const LammaApp({super.key});

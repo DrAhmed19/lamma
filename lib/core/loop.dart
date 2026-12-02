@@ -23,11 +23,25 @@ abstract class LoopState<T extends StatefulWidget> extends State<T>
   bool get ready => true;
   bool? _wasReady;
 
+  AppLifecycleListener? _life;
+
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick)..start();
+    // التطبيق راح للخلفية: اللعبة توگف بقائمة الإيقاف (ما تكمل والتلفون بالجيب)
+    _life = AppLifecycleListener(onHide: _onHide);
   }
+
+  void _onHide() {
+    if (!mounted || paused || !pauseInBackground) return;
+    // بس اللعبة اللي قدامه (مو لعبة مغطاة بشاشة ثانية)
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    openPause();
+  }
+
+  /// توگف لمّن التطبيق يروح للخلفية؟ (ألعاب الأونلاين تكمل بالسيرفر على أي حال)
+  bool get pauseInBackground => true;
 
   void _onTick(Duration elapsed) {
     var dt = (elapsed - _last).inMicroseconds / 1e6;
@@ -73,6 +87,7 @@ abstract class LoopState<T extends StatefulWidget> extends State<T>
 
   @override
   void dispose() {
+    _life?.dispose();
     _ticker.dispose();
     frame.dispose();
     super.dispose();
