@@ -196,7 +196,7 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
           else
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(60, 8, 12, 10),
+                padding: const EdgeInsetsDirectional.fromSTEB(kHudInset, 8, 12, 10),
                 child: Column(
                   children: [
                     _scoreBar(),
