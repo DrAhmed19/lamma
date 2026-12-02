@@ -481,11 +481,6 @@ export class Room {
     return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment()?.seat ?? -1) >= 0);
   }
 
-  /// شاشات العرض (تلفزيون/حاسبة): متفرج بدون مقعد، تستقبل حالة الغرفة واللعبة بس
-  tvs() {
-    return this.ctx.getWebSockets().filter((ws) => ws.deserializeAttachment()?.tv === true);
-  }
-
   online() {
     const on = new Set(this.sockets().map((ws) => ws.deserializeAttachment().seat));
     for (const b of this.botSet ?? []) on.add(b);
@@ -501,7 +496,6 @@ export class Room {
   broadcast(data) {
     const s = typeof data === "string" ? data : JSON.stringify(data);
     for (const ws of this.sockets()) this.send(ws, s);
-    for (const ws of this.tvs()) this.send(ws, s);
   }
 
   notice(m, meta, seat) {
@@ -533,7 +527,6 @@ export class Room {
       seats: meta.seats,
       out: meta.out,
       ending: !!meta.endAt,
-      tvs: this.tvs().length, // شاشات العرض المتصلة (وضع التلفزيون)
       votes: meta.votes ?? [], // الغرف العامة: منو وافق على "مرة ثانية"
       autoIn: meta.autoAt ? Math.max(0, meta.autoAt - Date.now()) : 0,
       tour: meta.tour,
@@ -629,7 +622,6 @@ export class Room {
     if (!this.game.secret()) return this.broadcast(this.stateMsg(ev));
     const seats = this.matchSeats ?? [];
     for (const ws of this.sockets()) this.send(ws, this.stateMsg(ev, seats.indexOf(ws.deserializeAttachment().seat)));
-    for (const ws of this.tvs()) this.send(ws, this.stateMsg(ev, -1));
   }
 
   /// حالة لواحد (لمّن يدخل أو يرجع)
@@ -860,7 +852,6 @@ export class Room {
     }
     const me = ws.deserializeAttachment() ?? { seat: -1 };
 
-    if (msg.t === "join" && msg.tv === true) return this.onJoinTv(ws, meta);
     if (msg.t === "join") return this.onJoin(ws, meta, msg, pre);
     if (me.seat < 0 || meta.players[me.seat] === undefined) return;
 
@@ -1081,18 +1072,6 @@ export class Room {
     }
   }
 
-  /// شاشة عرض: بدون مقعد ولا اسم. الغرف الخاصة بس، وحد 3 شاشات.
-  async onJoinTv(ws, meta) {
-    if (meta.public) return this.send(ws, { t: "err", m: "tv" });
-    const others = this.tvs().filter((w) => w !== ws);
-    if (others.length >= 3) return this.send(ws, { t: "err", m: "full" });
-    ws.serializeAttachment({ seat: -1, tv: true });
-    this.send(ws, { t: "you", seat: -1, tv: true });
-    // الكل يعرف إن أكو شاشة (التلفونات تصير أذرع)
-    this.broadcast(this.roomState(meta));
-    if (meta.started && (await this.ensureGame(meta))) this.send(ws, this.stateMsg("[]", -1));
-  }
-
   async onJoin(ws, meta, msg, pre) {
     const name = String(msg.name ?? "").trim().slice(0, 14) || "لاعب";
     const avatar = String(msg.avatar ?? "").slice(0, 8);
@@ -1161,8 +1140,6 @@ export class Room {
     const me = ws.deserializeAttachment() ?? { seat: -1 };
     ws.serializeAttachment({ seat: -1 });
     const meta = await this.meta();
-    // شاشة عرض طلعت: بس نبلّغ الباقين بالعدد الجديد
-    if (meta && me.tv) return this.broadcast(this.roomState(meta));
     if (!meta || me.seat < 0 || meta.players[me.seat] === undefined) return;
     if (!this.online().has(me.seat)) {
       meta.gone[me.seat] = Date.now();

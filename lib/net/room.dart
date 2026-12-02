@@ -124,10 +124,7 @@ double get netNow => _clock.elapsedMicroseconds / 1e6;
 /// الاتصال بغرفة. السيرفر هو اللي يدير اللعبة؛ هنا بس نعرض ونرسل الحركات.
 /// يرجع يتصل تلقائياً إذا انقطع، وبنفس المقعد.
 class RoomConn extends ChangeNotifier {
-  RoomConn._(this.code, this.name, this.server, {this.tv = false});
-
-  /// شاشة عرض (تلفزيون/حاسبة): تدخل بدون مقعد وتعرض الغرفة واللعبة كبيرة
-  final bool tv;
+  RoomConn._(this.code, this.name, this.server);
 
   final String code;
   final String name;
@@ -156,12 +153,6 @@ class RoomConn extends ChangeNotifier {
 
   /// أكثر عدد لاعبين بالغرفة (صاحب الغرفة يحدده)
   int cap = 8;
-
-  /// شاشات العرض المتصلة (وضع التلفزيون)
-  int tvs = 0;
-
-  /// أنا لاعب وأكو شاشة كبيرة: تلفوني «ذراع» (الأزرار بس، واللعبة على الشاشة)
-  bool get controller => tvs > 0 && !tv && me >= 0;
 
   /// الغرف العامة: المقاعد اللي وافقت على "مرة ثانية"
   List<int> votes = const [];
@@ -282,9 +273,9 @@ class RoomConn extends ChangeNotifier {
     return (jsonDecode(r.body) as Map)['code'] as String;
   }
 
-  static RoomConn join(String code, String name, {String? server, bool tv = false}) {
-    final c = RoomConn._(code.toUpperCase(), name, server ?? kServer, tv: tv);
-    if (!tv) activeCode = c.code;
+  static RoomConn join(String code, String name, {String? server}) {
+    final c = RoomConn._(code.toUpperCase(), name, server ?? kServer);
+    activeCode = c.code;
     c._connect();
     return c;
   }
@@ -320,9 +311,7 @@ class RoomConn extends ChangeNotifier {
         _attempt = 0;
         _lastRx = DateTime.now();
         // avoid = اللي حاظرهم (السيرفر يستعمله بالغرف العامة بس)
-        _send(tv
-            ? {'t': 'join', 'tv': true}
-            : {'t': 'join', 'name': name, 'token': _token, 'avatar': Profile.I.avatar, 'avoid': Profile.I.blocked.keys.toList()});
+        _send({'t': 'join', 'name': name, 'token': _token, 'avatar': Profile.I.avatar, 'avoid': Profile.I.blocked.keys.toList()});
       }).catchError((e) {
         netDebug = 'ws: ${e.toString().split('\n').first}';
         _onDrop(ch);
@@ -424,7 +413,6 @@ class RoomConn extends ChangeNotifier {
         seats = [for (final s in m['seats'] as List) s as int];
         out = [for (final s in m['out'] as List) s as int];
         ending = m['ending'] == true;
-        tvs = (m['tvs'] as num?)?.toInt() ?? 0;
         players = [
           for (final p in m['players'] as List)
             NetPlayer(p['seat'] as int, p['name'] as String, p['on'] == true, p['avatar'] as String? ?? '', p['pid'] as String? ?? '', p['bot'] == true),
@@ -451,7 +439,7 @@ class RoomConn extends ChangeNotifier {
       case 'err':
         error = m['m'] as String?;
         if (error == 'banned') ban = NetBan.fromJson(m);
-        if (error == 'notfound' || error == 'full' || error == 'kicked' || error == 'name' || error == 'banned' || error == 'tv') {
+        if (error == 'notfound' || error == 'full' || error == 'kicked' || error == 'name' || error == 'banned') {
           status = RoomStatus.closed;
           _left = true;
           _ch?.sink.close();

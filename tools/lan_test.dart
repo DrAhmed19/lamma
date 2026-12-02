@@ -16,11 +16,8 @@ class _Peer extends LanPeer {
 }
 
 class Client {
-  Client(this.name, {this.tv = false});
+  Client(this.name);
   final String name;
-
-  /// شاشة عرض (وضع التلفزيون)
-  final bool tv;
   late WebSocket ws;
   final msgs = <Map<String, dynamic>>[];
   Map<String, dynamic>? room, state;
@@ -35,7 +32,7 @@ class Client {
       if (m['t'] == 'state') state = m['s'] as Map<String, dynamic>;
       if (m['t'] == 'you') seat = m['seat'] as int;
     });
-    send(tv ? {'t': 'join', 'tv': true} : {'t': 'join', 'name': name, 'token': '$name-tok', 'avatar': '🦁'});
+    send({'t': 'join', 'name': name, 'token': '$name-tok', 'avatar': '🦁'});
   }
 
   void send(Map<String, dynamic> m) => ws.add(jsonEncode(m));
@@ -229,37 +226,6 @@ Future<void> main() async {
   tc.send({'t': 'in', 'd': {'a': 'play', 't': must, 's': 'r'}});
   await wait(500);
   check((a.state!['chain'] as List).isNotEmpty && a.state!['turn'] == (turn + 1) % 4, 'opening double played, next turn');
-
-  // وضع التلفزيون: شاشة تدخل بنص المباراة بدون مقعد، تشوف الغرفة واللعبة بس بدون أسرار
-  final tv = Client('tv', tv: true);
-  await tv.connect(http.port);
-  await wait(300);
-  check(tv.seat == -1 && tv.room?['started'] == true, 'tv joins without a seat and sees the room');
-  check((a.room!['players'] as List).length == 4 && !(a.room!['players'] as List).any((p) => p['name'] == 'tv'), 'tv is not a player');
-  check(a.room?['tvs'] == 1, 'players know a tv is connected');
-  final tvHands = tv.state?['hands'] as List?;
-  check(tvHands != null && tvHands.every((h) => (h as List).every((t) => t == -1)), 'tv sees no hidden tiles');
-  final tvBefore = tv.msgs.where((m) => m['t'] == 'state').length;
-  final turn2 = a.state!['turn'] as int;
-  final tc2 = [a, b2, c, d2].firstWhere((x) => x.seat == dseats[turn2]);
-  tc2.send({'t': 'in', 'd': {'a': 'draw'}});
-  tc2.send({'t': 'in', 'd': {'a': 'pass'}});
-  final hand2 = [for (final t in tc2.state!['hands'][turn2] as List) t as int];
-  for (final t in hand2) {
-    for (final sd in ['l', 'r']) {
-      tc2.send({'t': 'in', 'd': {'a': 'play', 't': t, 's': sd}});
-    }
-  }
-  await wait(500);
-  check(tv.msgs.where((m) => m['t'] == 'state').length > tvBefore, 'tv keeps getting game states');
-  tv.send({'t': 'start'});
-  tv.send({'t': 'emo', 'i': 1});
-  await wait();
-  check(!tv.msgs.any((m) => m['t'] == 'emo'), 'tv cannot send room commands');
-  await tv.ws.close();
-  await wait();
-  check(a.room?['started'] == true && (a.room!['players'] as List).length == 4, 'tv leaving changes nothing');
-  check(a.room?['tvs'] == 0, 'players know the tv left');
 
   // الكمبيوتر بالغرفة: صاحب الغرفة يضيفه، والمستوى ينحفظ، والكمبيوتر يلعب وحده
   final room2 = LanRoom('BOTS');

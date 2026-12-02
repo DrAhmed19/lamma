@@ -22,9 +22,6 @@ String get _webBase => kIsWeb && lanOrigin == null ? Uri.base.origin : kWebUrl;
 /// رابط دعوة لغرفة (أونلاين)
 String roomInviteLink(String code) => '$_webBase/j/$code';
 
-/// وضع التلفزيون: رابط يفتح الغرفة كشاشة عرض مباشرة (على الحاسوب أو التلفزيون)
-String roomTvLink(String code) => '$_webBase/?room=$code&tv=1';
-
 /// رسالة الدعوة لغرفة
 String roomInviteText(String code, {String? gameId}) {
   final g = gameById(gameId);

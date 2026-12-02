@@ -251,8 +251,7 @@ class GameScaffold extends StatelessWidget {
                         onTap: onPause,
                         size: 42,
                       ),
-                    // شاشة العرض ما ترسل تفاعلات (بس تعرضها)
-                    if (room != null && !room!.tv) ...[
+                    if (room != null) ...[
                       if (showPause) const SizedBox(height: 10),
                       ReactButton(room: room!),
                     ],
@@ -473,12 +472,6 @@ class ResultOverlay extends StatelessWidget {
   final Session? session;
 
   /// غرفة عامة (لعب ويا الغرباء)؟
-  /// شاشة عرض (وضع التلفزيون)
-  bool get _tv {
-    final s = session;
-    return s is OnlineSession && s.room.tv;
-  }
-
   RoomConn? get _publicRoom {
     final s = session;
     return s is OnlineSession && s.room.isPublic ? s.room : null;
@@ -595,10 +588,6 @@ class ResultOverlay extends StatelessWidget {
           footer!,
         ],
         const SizedBox(height: 22),
-        // شاشة العرض (وضع التلفزيون): ماكو أزرار، اللي يقرر صاحب الغرفة من تلفونه
-        if (_tv)
-          Text('بانتظار مدير الغرفة...', style: body(18, weight: FontWeight.w800, color: L.muted))
-        else
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -624,7 +613,7 @@ class ResultOverlay extends StatelessWidget {
             ),
           ],
         ),
-        if (session != null && !_tv) ...[
+        if (session != null) ...[
           const SizedBox(height: 6),
           ShareResultButton(data: _shareData),
         ],

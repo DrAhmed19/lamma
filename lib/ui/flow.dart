@@ -13,7 +13,6 @@ import 'kit.dart';
 import 'online.dart';
 import 'profile_ui.dart';
 import 'theme.dart';
-import 'tv.dart';
 
 /// نافذة انتظار صغيرة أثناء عملية
 Future<T?> withBusy<T>(BuildContext context, String text, Future<T> Function() job) async {
@@ -175,8 +174,7 @@ Future<void> quickMatch(BuildContext context, GameInfo game) async {
 }
 
 /// يدخل غرفة بالرمز: يدوّر بالإنترنت أول، وبعدين بالشبكة المحلية
-/// [tv]: الجهاز يدخل كشاشة عرض (تلفزيون/حاسبة) بدون مقعد
-Future<void> joinByCode(BuildContext context, String raw, {bool tv = false}) async {
+Future<void> joinByCode(BuildContext context, String raw) async {
   final code = raw.trim().toUpperCase();
   if (code.length != 4) {
     showMessage(context, 'الرمز مكوّن من 4 أحرف.', error: true);
@@ -213,18 +211,7 @@ Future<void> joinByCode(BuildContext context, String raw, {bool tv = false}) asy
     showMessage(context, 'لم نجد غرفة بهذا الرمز. تأكّد من الرمز، أو أن تكونوا على شبكة Wi‑Fi نفسها.', error: true);
     return;
   }
-  if (tv) {
-    openTv(context, code, server: server);
-    return;
-  }
   _openLobby(context, RoomConn.join(code, Profile.I.name, server: server));
-}
-
-/// وضع التلفزيون: هذا الجهاز يصير شاشة عرض للغرفة (بدون مقعد)
-void openTv(BuildContext context, String code, {String? server}) {
-  Navigator.of(context).push(MaterialPageRoute(
-    builder: (_) => TvScreen(room: RoomConn.join(code, 'شاشة', server: server ?? lanOrigin, tv: true)),
-  ));
 }
 
 /// رابط دعوة (/j/CODE أو ?room=CODE): يدخل الغرفة مباشرة بدون ما يكتب الرمز.
@@ -290,7 +277,7 @@ Future<void> showRoomGone(BuildContext context) async {
 Future<void> showJoinSheet(BuildContext context, {String? code}) async {
   if (!await ensureProfile(context) || !context.mounted) return;
   final c = TextEditingController(text: code ?? '');
-  final ok = await showModalBottomSheet<Object>(
+  final ok = await showModalBottomSheet<bool>(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
@@ -366,13 +353,6 @@ Future<void> showJoinSheet(BuildContext context, {String? code}) async {
                 Text('أو امسح رمز QR من هاتف صاحب الغرفة بكاميرا هاتفك', textAlign: TextAlign.center, style: body(13, weight: FontWeight.w800, color: L.muted)),
                 const SizedBox(height: 16),
                 ChunkyButton(label: 'انضمام', icon: Icons.login_rounded, onTap: () => Navigator.pop(ctx, true)),
-                const SizedBox(height: 4),
-                // وضع التلفزيون: الحاسبة/التلفزيون تفتح الغرفة كشاشة كبيرة والتلفونات أذرع
-                TextButton.icon(
-                  onPressed: () => Navigator.pop(ctx, 'tv'),
-                  icon: const Icon(Icons.tv_rounded, color: L.muted),
-                  label: Text('اعرض الغرفة على هذه الشاشة (تلفزيون أو حاسوب)', style: body(14, weight: FontWeight.w800, color: L.muted)),
-                ),
                 if (lanHostSupported) ...[
                   const SizedBox(height: 8),
                   TextButton.icon(
@@ -391,8 +371,6 @@ Future<void> showJoinSheet(BuildContext context, {String? code}) async {
   if (!context.mounted) return;
   if (ok == true) {
     await joinByCode(context, c.text);
-  } else if (ok == 'tv') {
-    await joinByCode(context, c.text, tv: true);
   } else if (ok == false) {
     await showNearbyRooms(context);
   }
