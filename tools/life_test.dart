@@ -36,7 +36,7 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       final n = g.counts?.first ?? math.max(2, g.minPlayers);
-      final w = g.play != null ? g.play!(1, [false, for (var i = 1; i < n; i++) true]) : g.build(n, false);
+      final w = g.play!(1, [false, for (var i = 1; i < n; i++) true]);
       await t.pumpWidget(app(w));
       for (var i = 0; i < 20; i++) {
         await t.pump(const Duration(milliseconds: 100));

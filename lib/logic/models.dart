@@ -26,7 +26,7 @@ const onlineGames = {'xo', 'connect4', 'tug', 'pigeon', 'hockey', 'reaction', 'q
 const botGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes'};
 
 /// ألعاب بيها مستويات (سهل/متوسط/صعب) بدل عادي/مجنون
-const levelGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes'};
+const levelGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes', 'whois', 'spy'};
 
 /// حركة الكمبيوتر بلعبة [m] للاعب [player] بمستوى [level] (0-2). null = ماكو شي يسويه هسة.
 /// [peek] = بس نسأل "عنده شي يسويه؟" بدون ما يحسب الحركة (رخيص، كل إطار).
@@ -111,9 +111,9 @@ GameModel createModel(String id, {required int players, required bool crazy, req
     case 'domino':
       return DominoModel(players: players, crazy: crazy, seed: seed, level: level);
     case 'whois':
-      return WhoisModel(players: players, crazy: crazy, seed: seed);
+      return WhoisModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
     case 'spy':
-      return SpyModel(players: players, crazy: crazy, seed: seed);
+      return SpyModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
   }
   throw ArgumentError('unknown game $id');
 }

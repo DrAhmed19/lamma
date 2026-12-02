@@ -341,7 +341,7 @@ class _WhoisState extends LoopState<WhoisGame> {
       children: [
         Row(
           children: [
-            Text(m.phase == 'count' ? '' : 'السؤال ${m.qi + 1} من ${WhoisModel.questions}', style: body(15, color: Colors.white, weight: FontWeight.w800, )),
+            Text(m.phase == 'count' ? '' : 'السؤال ${m.qi + 1} من ${m.questions}', style: body(15, color: Colors.white, weight: FontWeight.w800, )),
             const Spacer(),
             if (m.phase == 'vote') Text('صوّت $voted من ${m.alive.length}', style: body(15, color: Colors.white, weight: FontWeight.w800)),
           ],
@@ -704,7 +704,7 @@ class _TimerBar extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
     canvas.drawRRect(r, Paint()..color = alpha(Colors.white, 0.1));
-    final f = (s.m.timeLeft / WhoisModel.voteTime).clamp(0.0, 1.0);
+    final f = (s.m.timeLeft / s.m.voteTime).clamp(0.0, 1.0);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width * f, size.height), Radius.circular(size.height / 2)),
       Paint()..color = f < 0.3 ? const Color(0xFFFF4D6A) : _gold,

@@ -69,10 +69,10 @@ void main() {
   m.forfeit(2);
   check(m.over, 'أقل من 3 = تنتهي');
 
-  // لعبة كاملة: 8 أسئلة
+  // لعبة كاملة (كشف الأصوات = المستوى الصعب: 10 أسئلة)
   final g = WhoisModel(players: 3, crazy: true, seed: 3);
   run(g, 3);
-  for (var q = 0; q < WhoisModel.questions; q++) {
+  for (var q = 0; q < g.questions; q++) {
     check(g.phase == 'vote' && g.qi == q, 'سؤال ${q + 1}');
     g.input(0, {'a': 'vote', 't': 1});
     g.input(1, {'a': 'vote', 't': 2});
@@ -80,17 +80,17 @@ void main() {
     if (q == 0) check(WhoisModel.restore(g.viewFor(0)).votes[2] == 1, 'وضع كشف الأصوات يكشف بالكشف');
     run(g, 6);
   }
-  check(g.over && g.winner == -1, 'خلصت بعد 8 أسئلة');
-  check(g.total[1] == 16 && g.total[2] == 8, 'مجموع الأصوات');
+  check(g.over && g.winner == -1, 'خلصت بعد كل الأسئلة');
+  check(g.total[1] == 2 * g.questions && g.total[2] == g.questions, 'مجموع الأصوات');
   check(g.finalTitleOf(1) != 'خفيف الظل' && g.finalTitleOf(0) == 'خفيف الظل', 'اللقب النهائي');
 
   // الإحصائيات: كل الأسئلة 1 أخذ صوتين من 3 (مو إجماع)، و0 صوّت لـ1 كل مرة (كشف الأصوات شغال)
   final kinds = g.facts.map((f) => f.$1).toList();
   check(g.star == 1 && kinds.contains('star'), 'نجم اللمّة');
-  check(kinds.contains('pair') && g.facts.any((f) => f.$1 == 'pair' && f.$4 == 8), 'إحصائية «صوّت لفلان» بكشف الأصوات');
+  check(kinds.contains('pair') && g.facts.any((f) => f.$1 == 'pair' && f.$4 == g.questions), 'إحصائية «صوّت لفلان» بكشف الأصوات');
   check(kinds.contains('zero') && g.facts.any((f) => f.$1 == 'zero' && f.$2 == 0), 'المظلوم: ما أخذ ولا صوت');
   check(kinds.contains('rebel') && g.facts.any((f) => f.$1 == 'rebel' && f.$2 == 1), 'المتمرّد');
-  check(g.agree[0] == 8 && g.agree[2] == 8 && g.agree[1] == 0, 'الاتفاق ويا الأغلبية');
+  check(g.agree[0] == g.questions && g.agree[2] == g.questions && g.agree[1] == 0, 'الاتفاق ويا الأغلبية');
   // قبل النهاية الإحصائيات مخفية
   final h = WhoisModel(players: 3, crazy: false, seed: 1);
   run(h, 3);

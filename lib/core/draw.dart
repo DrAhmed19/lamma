@@ -160,4 +160,7 @@ const kWorld = {
   'whois': Color(0xFFFF9A3D),
   'spy': Color(0xFFE5583D),
   'muhaibes': Color(0xFFEC4D93),
+  // هذني يرسمون عالمهم بنفسهم (سما الحمامة وطاولة الدومينو)، واللون للأجزاء المشتركة
+  'pigeon': Color(0xFF3FA9E0),
+  'domino': Color(0xFF2E9D63),
 };

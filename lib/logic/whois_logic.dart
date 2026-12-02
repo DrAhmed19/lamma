@@ -10,8 +10,11 @@ import 'whois_bank.dart';
 /// - الأصوات سرية: [viewFor] يخفي أصوات الباقين لحد الكشف. اللي طلع نهائياً أصواته تنحذف،
 ///   وإذا بقى أقل من 3 تنتهي اللعبة.
 class WhoisModel extends GameModel {
-  WhoisModel({required super.players, required super.crazy, required super.seed})
-      : out = List.filled(players, false),
+  /// [level]: 0 سهل (6 أسئلة و20 ثانية للتصويت)، 1 متوسط (8 و15)، 2 صعب (10 و12 ويا كشف الأصوات).
+  /// `crazy` (القديم) = كشف الأصوات، وصار يعني المستوى الصعب.
+  WhoisModel({required super.players, required super.crazy, required super.seed, int level = 1})
+      : level = crazy ? 2 : level.clamp(0, 2),
+        out = List.filled(players, false),
         away = List.filled(players, false),
         votes = List.filled(players, -1),
         tally = List.filled(players, 0),
@@ -43,10 +46,15 @@ class WhoisModel extends GameModel {
         skip = [for (final v in j['skip'] as List) v as int],
         pairs = [for (final v in j['pairs'] as List) v as int],
         unan = [for (final v in j['unan'] as List) v as int],
+        level = (j['lv'] as int?) ?? (j['crazy'] == true ? 2 : 1),
         super.restore();
 
-  static const questions = 8;
-  static const voteTime = 15.0;
+  /// المستوى (سهل 0، متوسط 1، صعب 2)
+  final int level;
+
+  /// عدد الأسئلة ووقت التصويت حسب المستوى
+  int get questions => const [6, 8, 10][level];
+  double get voteTime => const [20.0, 15.0, 12.0][level];
   static const revealTime = 5.5;
   static const countdown = 2.6;
   static const minPlayers = 3;
@@ -105,7 +113,7 @@ class WhoisModel extends GameModel {
       ];
 
   /// أصوات الجميع تنكشف (وضع كشف الأصوات)
-  bool get showVoters => crazy;
+  bool get showVoters => level == 2;
 
   @override
   bool get over => phase == 'final';
@@ -181,7 +189,7 @@ class WhoisModel extends GameModel {
       }
       cast[p]++;
       if (top.contains(t)) agree[p]++;
-      if (crazy) pairs[p * players + t]++;
+      if (showVoters) pairs[p * players + t]++;
     }
     if (top.length == 1 && live.length >= 3 && tally[top.first] == live.length - 1) {
       unan.addAll([qs[qi], top.first]);
@@ -240,7 +248,7 @@ class WhoisModel extends GameModel {
         break;
       }
     }
-    if (crazy) {
+    if (showVoters) {
       var bn = 0, ba = -1, bb = -1;
       for (final a in live) {
         for (final b in live) {
@@ -342,7 +350,7 @@ class WhoisModel extends GameModel {
   @override
   Map<String, dynamic> viewFor(int player) {
     final j = toJson();
-    final open = crazy && (phase == 'reveal' || phase == 'final');
+    final open = showVoters && (phase == 'reveal' || phase == 'final');
     if (!open) {
       j['votes'] = [
         for (var p = 0; p < players; p++)
@@ -377,5 +385,6 @@ class WhoisModel extends GameModel {
         'skip': skip,
         'pairs': pairs,
         'unan': unan,
+        'lv': level,
       };
 }

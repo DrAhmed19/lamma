@@ -24,13 +24,10 @@ class GameInfo {
     required this.maxPlayers,
     required this.colors,
     required this.icon,
-    required this.build,
-    this.crazyHowTo,
     this.online,
     this.local = true,
     this.quick = true,
     this.counts,
-    this.modeLabels,
     this.levels,
     this.play,
     this.teamsAt = const [],
@@ -49,8 +46,6 @@ class GameInfo {
   /// أعداد اللاعبين المسموحة إذا مو كل الأعداد بين الأقل والأكثر (الدومينو: 2 أو 4)
   final List<int>? counts;
 
-  /// أسماء الوضعين بدل "عادي/مجنون" (الدومينو: 50 / 100 نقطة)
-  final List<String>? modeLabels;
 
   List<int> get allowedCounts => counts ?? [for (var k = minPlayers; k <= maxPlayers; k++) k];
   bool fits(int n) => allowedCounts.contains(n);
@@ -70,11 +65,7 @@ class GameInfo {
   final List<Color> colors;
   final CustomPainter Function() icon;
 
-  /// crazy = الوضع المجنون (بس للألعاب اللي عندها crazyHowTo)
-  final Widget Function(int players, bool crazy) build;
 
-  /// شرح الوضع المجنون. إذا null اللعبة بس بوضع عادي.
-  final String? crazyHowTo;
 
   /// اللعب أونلاين (كل واحد بتلفونه). إذا null اللعبة بعدها ما تدعم الأونلاين.
   final Widget Function(RoomConn room)? online;
@@ -94,13 +85,10 @@ final games = <GameInfo>[
     title: 'الحمامة',
     tagline: 'صوّب واصطد الحمامة',
     howTo: 'لكل لاعب مقلاع في زاويته. اسحب إلى الخلف ثم اترك لترمي الحجارة على الحمامة. أول من يصل إلى 10 إصابات يفوز.',
-    crazyHowTo:
-        'دقيقة واحدة، والأكثر نقاطًا يفوز! الحمامة الذهبية بنقطتين، والغراب الأسود يُنقص نقطة، وأسراب تمر بسرعة. أصب الصناديق لتحصل على قوة: نار تخترق، أو ثلاث حجارة، أو تجميد للخصوم. ثلاث إصابات متتالية تمنحك نقطة إضافية.',
     minPlayers: 2,
     maxPlayers: 4,
     colors: const [Color(0xFF2EB8E6), Color(0xFF0B4566)],
     icon: PigeonIcon.new,
-    build: (n, crazy) => PigeonGame(players: n, crazy: crazy),
     levels: const [
       'حمام فقط بسرعة هادئة. أول من يصل 10 نقاط يفوز.',
       'حمامة ذهبية بنقطتين، وغراب يخصم نقطة، وصناديق قوى، والوقت دقيقة واحدة.',
@@ -118,7 +106,6 @@ final games = <GameInfo>[
     maxPlayers: 4,
     colors: const [Color(0xFF8B5CF6), Color(0xFF3B1C8C)],
     icon: QuizIcon.new,
-    build: (n, _) => QuizGame(players: n),
     levels: const [
       'عشرة أسئلة، والكمبيوتر هادئ ويغلط كثيرًا.',
       'عشرة أسئلة بنقاط السرعة. الكمبيوتر يعرف أغلب الأجوبة.',
@@ -134,14 +121,11 @@ final games = <GameInfo>[
     howTo: 'كل لاعب معه 7 قطع. ضع قطعة يطابق أحد رقميها طرف السلسلة. من ينهي قطعه أولًا يأخذ مجموع نقاط قطع خصومه، '
         'وإذا أُغلقت اللعبة يأخذ صاحب المجموع الأقل. بلاعبَين: اسحب إذا لم تجد قطعة مناسبة. بأربعة لاعبين: فريقان، كل شريكين متقابلان. '
         'اختر المستوى قبل اللعب: السهل هو الدومينو العائلي، والمتوسط والصعب «الخمسات».',
-    crazyHowTo: 'نفس القواعد، لكن الفوز عند 100 نقطة.',
-    modeLabels: const ['50 نقطة', '100 نقطة'],
     minPlayers: 2,
     maxPlayers: 4,
     counts: const [2, 4],
     colors: const [Color(0xFF1F8A63), Color(0xFF0B3A2A)],
     icon: DominoIcon.new,
-    build: (n, long) => DominoGame(players: n, long: long),
     levels: const [
       'الدومينو العائلي: السلسلة بجهتين، والنقاط آخر الجولة، والفوز عند 50. الأحجار الصالحة تضوي.',
       'الخمسات: أول دبل يتفرّع لأربع جهات، وكل ما صار مجموع الأطراف 5 أو 10 أو 15... تاخذه نقاط فورًا. الفوز عند 100.',
@@ -163,7 +147,6 @@ final games = <GameInfo>[
     maxPlayers: 8,
     colors: const [Color(0xFFC2185B), Color(0xFF4A1030)],
     icon: MuhaibesIcon.new,
-    build: (_, __) => const SizedBox.shrink(), // ما تنلعب على نفس الجهاز
     levels: const [
       'وقت أطول للتخبئة والتخمين، مناسب للعائلة.',
       'الوقت العادي: 20 ثانية للتخبئة و15 لكل حركة.',
@@ -178,15 +161,17 @@ final games = <GameInfo>[
     title: 'منو بينا؟',
     tagline: 'من الأنسب لهذا اللقب؟',
     howTo: 'في كل جولة سؤال مضحك، والكل يصوّت سرًّا على لاعب يراه الأنسب (لا يمكنك التصويت لنفسك). '
-        'بعد الكشف ينال الأكثر أصواتًا لقب الجولة، وبعد ثمانية أسئلة يحصل كل لاعب على لقبه النهائي. '
+        'بعد الكشف ينال الأكثر أصواتًا لقب الجولة، وفي النهاية يحصل كل لاعب على لقبه. '
         'بدون نقاط، للضحك فقط. كل لاعب على هاتفه.',
-    crazyHowTo: 'نفس اللعبة، لكن يُكشف في كل جولة من صوّت لمن.',
-    modeLabels: const ['أصوات سرية', 'كشف الأصوات'],
+    levels: const [
+      '6 أسئلة و20 ثانية للتصويت، والأصوات سرية.',
+      '8 أسئلة و15 ثانية للتصويت، والأصوات سرية.',
+      '10 أسئلة و12 ثانية فقط، ويُكشف من صوّت لمن!',
+    ],
     minPlayers: 3,
     maxPlayers: 8,
     colors: const [Color(0xFF2E8BFF), Color(0xFF14295E)],
     icon: WhoisIcon.new,
-    build: (_, __) => const SizedBox.shrink(), // ما تنلعب على نفس الجهاز
     online: (room) => WhoisGame(room: room),
     local: false,
     quick: false,
@@ -198,13 +183,15 @@ final games = <GameInfo>[
     howTo: 'الجميع يعرف المكان إلا الجاسوس. اجلسوا معًا واسألوا بعضكم بصوتكم أسئلة عن المكان دون ذكره: '
         'من عليه الدور يسأل أي لاعب، ثم يسأل ذلك اللاعب غيره. يمكن لأي لاعب طلب التصويت. '
         'إذا كشفتم الجاسوس فله حزرة واحدة للمكان. ينال الجاسوس نقطتين إن نجا أو حزر، والباقون نقطة إن كشفوه. كل لاعب على هاتفه.',
-    crazyHowTo: 'جاسوسان بدل جاسوس واحد (عند 6 لاعبين فأكثر).',
-    modeLabels: const ['جاسوس واحد', 'جاسوسان'],
+    levels: const [
+      '10 دقائق للأسئلة، والجاسوس يختار المكان من 8 أماكن فقط.',
+      '8 دقائق، والجاسوس يختار من 12 مكانًا.',
+      '6 دقائق، و16 مكانًا، وجاسوسان إذا كنتم 6 أو أكثر!',
+    ],
     minPlayers: 3,
     maxPlayers: 8,
     colors: const [Color(0xFFC0392B), Color(0xFF3A0F0A)],
     icon: SpyIcon.new,
-    build: (_, __) => const SizedBox.shrink(), // ما تنلعب على نفس الجهاز
     online: (room) => SpyGame(room: room),
     local: false,
     quick: false,
@@ -218,7 +205,6 @@ final games = <GameInfo>[
     maxPlayers: 2,
     colors: const [Color(0xFF1E6BFF), Color(0xFF0B2A6B)],
     icon: HockeyIcon.new,
-    build: (n, _) => const HockeyGame(),
     levels: const [
       'الطاولة العادية: سجّل 7 أهداف قبل خصمك.',
       'تظهر مصدّات برتقالية بنص الطاولة وتختفي بالتناوب، والقرص يرتد عنها.',
@@ -236,7 +222,6 @@ final games = <GameInfo>[
     maxPlayers: 4,
     colors: const [Color(0xFF16B46A), Color(0xFF0A4A33)],
     icon: ReactionIcon.new,
-    build: (n, _) => ReactionGame(players: n),
     levels: const [
       'اضغط لمّا تصير الدائرة خضراء. بدون خدع، والكمبيوتر بطيء.',
       'أحيانًا تظهر دائرة برتقالية خدعة، والضغط عليها يخرجك من الجولة.',
@@ -254,7 +239,6 @@ final games = <GameInfo>[
     maxPlayers: 2,
     colors: const [Color(0xFFFF5A5F), Color(0xFF7A1630)],
     icon: TugIcon.new,
-    build: (n, _) => const TugGame(),
     levels: const [
       'اضغط بأسرع ما تقدر. كل ضغطة تسحب الحبل نحوك.',
       'تظهر لحظات «توقف!» بين الحين والآخر: من يضغط فيها يرجع الحبل إلى الخلف!',
@@ -272,7 +256,6 @@ final games = <GameInfo>[
     maxPlayers: 2,
     colors: const [Color(0xFFFFB627), Color(0xFF7A4A06)],
     icon: Connect4Icon.new,
-    build: (n, _) => const Connect4Game(),
     levels: const [
       'أربعة بالصف العادية: اصفّ أربع قطع في خط واحد.',
       'قنبلة واحدة لكل لاعب: تنزل وتنفجر وتمسح القطع اللي حولها، وتتغير اللوحة كلها!',
@@ -290,7 +273,6 @@ final games = <GameInfo>[
     maxPlayers: 2,
     colors: const [Color(0xFF8B6CFF), Color(0xFF34207A)],
     icon: XoIcon.new,
-    build: (n, _) => const XoGame(),
     levels: const [
       'إكس أو العادية: صفّ ثلاث علامات في خط واحد.',
       'ثلاث قطع فقط لكل لاعب: عندما تضع الرابعة تختفي أقدم قطعة لك (تنبض قبل أن تختفي). لا تعادل!',

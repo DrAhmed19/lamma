@@ -472,93 +472,11 @@ class _GameSheet extends StatefulWidget {
 }
 
 class _GameSheetState extends State<_GameSheet> {
-  static final Map<String, bool> _crazyMemory = {};
-  late bool _crazy = widget.game.crazyHowTo != null && (_crazyMemory[widget.game.id] ?? false);
-
-  /// على هذا الجهاز: إذا اللعبة لأكثر من لاعبين نسأل كم لاعب
-  Future<void> _here() async {
-    final g = widget.game;
-    // ألعاب المستويات: شاشة البداية (المستوى + منو يلعب ويا الكمبيوتر)
-    if (g.play != null) {
-      final nav = Navigator.of(context);
-      nav.pop();
-      nav.push(MaterialPageRoute(builder: (_) => SetupScreen(game: g)));
-      return;
-    }
-    var n = g.minPlayers;
-    if (g.maxPlayers > g.minPlayers) {
-      final pick = await showModalBottomSheet<int>(
-        context: context,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) => Container(
-          margin: const EdgeInsets.all(10),
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('كم عدد اللاعبين؟', style: display(28, color: L.ink)),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (final k in g.allowedCounts)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Pressable(
-                          onTap: () => Navigator.pop(ctx, k),
-                          child: Container(
-                            height: 90,
-                            decoration: BoxDecoration(
-                              color: L.sky,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: const [BoxShadow(color: L.sky2, offset: Offset(0, 4))],
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('$k', style: display(38, color: L.ink)),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    for (var i = 0; i < k; i++)
-                                      Container(
-                                        width: 9,
-                                        height: 9,
-                                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                                        decoration: BoxDecoration(shape: BoxShape.circle, color: C.players[i]),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-      if (pick == null) return;
-      n = pick;
-    }
-    if (!mounted) return;
-    _crazyMemory[g.id] = _crazy;
-    final crazy = _crazy;
+  /// على هذا الجهاز: كل لعبة تمر بنفس شاشة الإعداد (كم شخص، ضد منو، المستوى)
+  void _here() {
     final nav = Navigator.of(context);
     nav.pop();
-    nav.push(PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 380),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
-      pageBuilder: (_, __, ___) => g.build(n, crazy),
-      transitionsBuilder: (_, anim, __, child) {
-        final t = Curves.easeOutCubic.transform(anim.value);
-        return Opacity(opacity: t, child: Transform.scale(scale: 1.06 - 0.06 * t, child: child));
-      },
-    ));
+    nav.push(MaterialPageRoute(builder: (_) => SetupScreen(game: widget.game)));
   }
 
   void _howTo() {
@@ -581,11 +499,6 @@ class _GameSheetState extends State<_GameSheet> {
                 Text('كيف تلعب؟', textAlign: TextAlign.center, style: display(30, color: L.ink)),
                 const SizedBox(height: 10),
                 Text(g.howTo, style: body(15.5, weight: FontWeight.w700, color: L.ink)),
-                if (g.crazyHowTo != null && g.levels == null) ...[
-                  const SizedBox(height: 10),
-                  Text('${g.modeLabels?[1] ?? 'الوضع المجنون'}:', style: body(15, weight: FontWeight.w900, color: const Color(0xFFFF8A1F))),
-                  Text(g.crazyHowTo!, style: body(14.5, weight: FontWeight.w700, color: L.ink)),
-                ],
                 if (g.levels != null) ...[
                   const SizedBox(height: 10),
                   for (var i = 0; i < 3; i++)
@@ -688,8 +601,7 @@ class _GameSheetState extends State<_GameSheet> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
                     child: Text(
-                      _crazy ? g.crazyHowTo! : g.howTo,
-                      key: ValueKey(_crazy),
+                      g.howTo,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: body(15.5, weight: FontWeight.w700, color: L.ink),
@@ -701,30 +613,6 @@ class _GameSheetState extends State<_GameSheet> {
                 Center(
                   child: ChunkyButton(label: 'كيف تلعب؟', icon: Icons.play_circle_fill_rounded, color: const Color(0xFF6E7E98), onTap: _howTo),
                 ),
-                if (g.crazyHowTo != null && g.levels == null) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Pressable(
-                          onTap: () => setState(() => _crazy = false),
-                          child: _ModeTile(icon: Icons.spa_rounded, label: g.modeLabels?[0] ?? 'عادي', selected: !_crazy),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Pressable(
-                          onTap: () => setState(() => _crazy = true),
-                          child: _ModeTile(
-                              icon: g.modeLabels != null ? Icons.flag_rounded : Icons.auto_awesome_rounded,
-                              label: g.modeLabels?[1] ?? 'مجنون',
-                              selected: _crazy,
-                              color: const Color(0xFFFF8A1F)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
                 if (g.local) ...[
                   const SizedBox(height: 18),
                   _Choice(
@@ -819,30 +707,3 @@ class _Choice extends StatelessWidget {
   }
 }
 
-class _ModeTile extends StatelessWidget {
-  const _ModeTile({required this.icon, required this.label, this.selected = false, this.color = C.accent});
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: selected ? alpha(color, 0.2) : L.sky,
-        border: Border.all(color: selected ? color : L.sky2, width: 2),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 20, color: L.ink),
-          const SizedBox(width: 8),
-          Text(label, style: body(15, weight: FontWeight.w800, color: L.ink)),
-        ],
-      ),
-    );
-  }
-}

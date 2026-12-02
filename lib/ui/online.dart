@@ -713,9 +713,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
               children: [
                 Text(g.title, style: display(26, shadows: const [Shadow(color: Color(0x33000000), offset: Offset(0, 2))])),
                 Text(
-                    g.levels != null
-                        ? 'المستوى: ${kLevelNames[room.level.clamp(0, 2)]}'
-                        : (room.crazy && g.crazyHowTo != null ? (g.modeLabels?[1] ?? 'الوضع المجنون') : g.tagline),
+                    g.levels != null ? 'المستوى: ${kLevelNames[room.level.clamp(0, 2)]}' : g.tagline,
                     style: body(13, weight: FontWeight.w800, color: alpha(Colors.white, 0.92))),
               ],
             ),
@@ -812,15 +810,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
           ),
           const SizedBox(height: 6),
           Text(chosen!.levels![room.level.clamp(0, 2)], textAlign: TextAlign.center, style: body(13, color: L.muted)),
-        ] else if (chosen?.crazyHowTo != null) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _modeChip(chosen!.modeLabels?[0] ?? 'عادي', !room.crazy, () => room.setGame(chosen.id, false))),
-              const SizedBox(width: 8),
-              Expanded(child: _modeChip(chosen.modeLabels?[1] ?? 'مجنون', room.crazy, () => room.setGame(chosen.id, true))),
-            ],
-          ),
         ],
         const SizedBox(height: 14),
         Opacity(
@@ -954,22 +943,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
           border: Border.all(color: sel ? c : L.sky2, width: 2),
         ),
         child: Text(kLevelNames[i], style: body(16, weight: FontWeight.w800, color: sel ? darken(c, 0.25) : L.ink)),
-      ),
-    );
-  }
-
-  Widget _modeChip(String label, bool selected, VoidCallback onTap) {
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        height: 46,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? alpha(const Color(0xFFFF8A1F), 0.22) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? const Color(0xFFFF8A1F) : L.sky2, width: 2),
-        ),
-        child: Text(label, style: body(16, weight: FontWeight.w700, color: L.ink)),
       ),
     );
   }

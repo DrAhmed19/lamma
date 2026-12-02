@@ -106,16 +106,17 @@ void main() {
       }
     });
 
+    // كل لعبة على الجهاز، بكل عدد لاعبين (كلهم أشخاص) وكل مستوى
     for (final g in games.where((g) => g.local)) {
       for (final n in g.allowedCounts) {
-        for (final crazy in g.crazyHowTo != null ? [false, true] : [false]) {
-          testWidgets('${g.title} $n لاعبين${crazy ? ' (الوضع الثاني)' : ''} - ${e.key}', (t) async {
+        for (var level = 0; level < 3; level++) {
+          testWidgets('${g.title} $n لاعبين مستوى $level - ${e.key}', (t) async {
             t.view.physicalSize = e.value;
             t.view.devicePixelRatio = 1;
             addTearDown(t.view.reset);
-            await t.pumpWidget(app(g.build(n, crazy)));
+            await t.pumpWidget(app(g.play!(level, List.filled(n, false))));
             await t.pump(const Duration(seconds: 4)); // العد التنازلي
-            await poke(t, e.value, math.Random(n * 31 + e.key.length), 25);
+            await poke(t, e.value, math.Random(n * 31 + level * 7 + e.key.length), 25);
             await t.pumpWidget(const SizedBox());
             await t.pump(const Duration(seconds: 1));
           });

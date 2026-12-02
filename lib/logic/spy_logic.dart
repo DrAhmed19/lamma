@@ -11,8 +11,11 @@ import 'spy_bank.dart';
 /// - النقاط: الجاسوس نقطتين إذا نجا أو حزر، والباقي نقطة إذا كشفوه ولا حزر.
 /// - السيرفر يخفي المكان عن الجاسوس وهوية الجاسوس والأصوات عن الباقين لحد النهاية ([viewFor]).
 class SpyModel extends GameModel {
-  SpyModel({required super.players, required super.crazy, required super.seed})
-      : out = List.filled(players, false),
+  /// [level]: 0 سهل (10 دقايق، 8 أماكن يختار منها الجاسوس)، 1 متوسط (8 دقايق، 12 مكان)،
+  /// 2 صعب (6 دقايق، 16 مكان، وجاسوسان إذا كانوا 6 فأكثر). `crazy` (القديم) = الصعب.
+  SpyModel({required super.players, required super.crazy, required super.seed, int level = 1})
+      : level = crazy ? 2 : level.clamp(0, 2),
+        out = List.filled(players, false),
         away = List.filled(players, false),
         votes = List.filled(players, -1),
         total = List.filled(players, 0) {
@@ -38,14 +41,18 @@ class SpyModel extends GameModel {
         result = j['res'] as String,
         spiesWin = j['sw'] == true,
         round = j['round'] as int,
+        level = (j['lv'] as int?) ?? (j['crazy'] == true ? 2 : 1),
         super.restore();
 
-  static const playTime = 480.0;
+  /// المستوى (سهل 0، متوسط 1، صعب 2)
+  final int level;
+
+  double get playTime => const [600.0, 480.0, 360.0][level];
   static const voteTime = 30.0;
   static const guessTime = 25.0;
   static const countdown = 7.0;
   static const minPlayers = 3;
-  static const optCount = 12;
+  int get optCount => const [8, 12, 16][level];
 
   @override
   String get id => 'spy';
@@ -125,7 +132,7 @@ class SpyModel extends GameModel {
 
   void _deal() {
     final live = _shuffle(alive);
-    final k = crazy && live.length >= 6 ? 2 : 1;
+    final k = level == 2 && live.length >= 6 ? 2 : 1;
     spies = live.take(k).toList()..sort();
     place = rng.nextInt(spyBank.length);
     final others = _shuffle([for (var i = 0; i < spyBank.length; i++) if (i != place) i]);
@@ -343,6 +350,7 @@ class SpyModel extends GameModel {
         'spies': spies,
         'place': place,
         'opts': opts,
+        'lv': level,
         'ph': phase,
         'pat': phaseAt,
         'turn': turn,

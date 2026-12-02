@@ -173,10 +173,11 @@ Future<void> main() async {
   // منو بينا؟: 3 لاعبين أقل شي، والأصوات سرية
   a.send({'t': 'lobby'});
   await wait();
-  a.send({'t': 'cfg', 'game': 'whois', 'crazy': false});
+  a.send({'t': 'cfg', 'game': 'whois', 'crazy': false, 'level': 2});
   a.send({'t': 'start'});
   await wait(3500);
   check(a.room?['started'] == true, 'whois starts with 4');
+  check(a.room?['level'] == 2 && a.state?['lv'] == 2 && (a.state?['qs'] as List).length == 10, 'whois hard level: 10 questions');
   final wp = [for (final s in a.room!['seats'] as List) all.firstWhere((x) => x.seat == s as int)];
   check(wp[0].state?['ph'] == 'vote', 'whois reaches voting');
   wp[0].send({'t': 'in', 'd': {'a': 'vote', 't': 1}});
