@@ -165,6 +165,24 @@ jobs:
           npx --yes wrangler@4 pages project create lamma --production-branch=main 2>&1 | tail -3 || true
           npx --yes wrangler@4 pages deploy build/web --project-name=lamma --branch=main --commit-dirty=true
 
+      # تنظيف: كل رفعة تخلي نسخة قديمة من الموقع بـ Cloudflare Pages. نخلي آخر 10 بس
+      # (النسخة الشغالة ما تنمسح، Cloudflare يرفضها). إذا فشل ما يأثر على شي.
+      - name: Clean old Pages deployments
+        continue-on-error: true
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          T="$(printf '%s' "$CF_TOKEN" | tr -d '[:space:]')"
+          A="$(printf '%s' "$CF_ACCOUNT" | tr -d '[:space:]')"
+          API="https://api.cloudflare.com/client/v4/accounts/$A/pages/projects/lamma/deployments"
+          ids=$(curl -sf -H "Authorization: Bearer $T" "$API?per_page=100&sort_by=created_on&sort_order=desc" | jq -r '.result[10:][] | .id')
+          n=0
+          for id in $ids; do
+            curl -sf -X DELETE -H "Authorization: Bearer $T" "$API/$id?force=true" >/dev/null && n=$((n+1)) || true
+          done
+          echo "deleted $n old deployments"
+
   # الـAPK بس لمّن صاحب المشروع يگول «ارفع على التطبيق»: رسالة الرفعة بيها [apk] (أو تشغيل يدوي).
   # يتبنى من نفس الكود اللي انبنى منه الويب (رفعة فاضية بدون تعديل)، فالتصميم طبق الأصل.
   apk:
