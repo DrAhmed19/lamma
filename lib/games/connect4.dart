@@ -204,7 +204,8 @@ class _C4State extends LoopState<Connect4Game> {
       room: widget.room,
       child: LayoutBuilder(builder: (context, box) {
         final s = box.biggest;
-        final cw = math.min(s.width * 0.94 / cols, s.height * 0.56 / rows);
+        // نخلي عرض لسان الخروج من الجهتين (اللوحة تبقى بالنص وما يغطيها شي)
+        final cw = math.min((s.width - 2 * kHudInset - 4) / cols, s.height * 0.56 / rows);
         boardRect = Rect.fromCenter(center: s.center(Offset.zero), width: cw * cols, height: cw * rows);
         if (!ready) return const NetWaiting();
         final online = session.online;

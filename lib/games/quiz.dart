@@ -173,7 +173,7 @@ class _QuizState extends LoopState<QuizGame> {
     final short = MediaQuery.sizeOf(context).height < 680;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(kHudInset, short ? 8 : 12, 16, short ? 8 : 16),
+        padding: EdgeInsets.fromLTRB(kHudInset, short ? 8 : 12, 16, short ? 8 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

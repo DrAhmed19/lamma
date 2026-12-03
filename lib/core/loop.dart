@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../ui/kit.dart';
 import 'perf.dart';
 
 enum GamePhase { countdown, play, over }
@@ -29,15 +28,24 @@ abstract class LoopState<T extends StatefulWidget> extends State<T>
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick)..start();
-    // التطبيق راح للخلفية: اللعبة توگف بقائمة الإيقاف (ما تكمل والتلفون بالجيب)
-    _life = AppLifecycleListener(onHide: _onHide);
+    // التطبيق راح للخلفية: اللعبة تتجمد (ما تكمل والتلفون بالجيب)، ولمّن يرجع تكمل وحدها بدون نافذة
+    _life = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
   }
+
+  bool _frozen = false;
 
   void _onHide() {
     if (!mounted || paused || !pauseInBackground) return;
     // بس اللعبة اللي قدامه (مو لعبة مغطاة بشاشة ثانية)
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    openPause();
+    _frozen = true;
+    setState(() => paused = true);
+  }
+
+  void _onShow() {
+    if (!mounted || !_frozen) return;
+    _frozen = false;
+    setState(() => paused = false);
   }
 
   /// توگف لمّن التطبيق يروح للخلفية؟ (ألعاب الأونلاين تكمل بالسيرفر على أي حال)
@@ -72,17 +80,11 @@ abstract class LoopState<T extends StatefulWidget> extends State<T>
   /// يرجع اللعبة لبدايتها.
   void restart();
 
+  /// الخروج من اللعبة (لسان الخروج بعد الضغط المطوّل). ماكو نافذة إيقاف.
   Future<void> openPause() async {
-    if (paused) return;
-    setState(() => paused = true);
-    final action = await showPauseMenu(context);
     if (!mounted) return;
-    setState(() => paused = false);
-    if (action == PauseAction.restart) {
-      restart();
-    } else if (action == PauseAction.exit) {
-      Navigator.of(context).pop();
-    }
+    // pop مو maybePop: الـPopScope بالغلاف يمنع الرجوع العادي (حتى ما يطلع بالغلط)
+    Navigator.of(context).pop();
   }
 
   @override

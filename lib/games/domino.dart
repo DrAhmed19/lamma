@@ -589,7 +589,6 @@ class _DominoState extends LoopState<DominoGame> {
     return GameScaffold(
       onPause: openPause,
       room: widget.room,
-      showPause: false,
       child: Stack(
         key: _rootKey,
         children: [
@@ -1023,7 +1022,6 @@ class _DominoState extends LoopState<DominoGame> {
     final lv = widget.level ?? (m.level >= 0 ? m.level : -1);
     return Row(
       children: [
-        icon(Icons.arrow_forward_rounded, openPause),
         icon(Sfx.enabled ? Icons.volume_up_rounded : Icons.volume_off_rounded, () {
           Profile.I.setSound(!Sfx.enabled);
           setState(() {});

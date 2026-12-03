@@ -199,7 +199,7 @@ class _SpyState extends LoopState<SpyGame> {
           else
             SafeArea(
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(kHudInset, 8, 12, 10),
+                padding: const EdgeInsets.fromLTRB(kHudInset, 8, 12, 10),
                 child: m.over
                     ? _endPanel()
                     : Column(
@@ -434,7 +434,7 @@ class _SpyState extends LoopState<SpyGame> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.fromSTEB(kHudInset, 12, 12, 12),
+              padding: const EdgeInsets.fromLTRB(kHudInset, 12, 12, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

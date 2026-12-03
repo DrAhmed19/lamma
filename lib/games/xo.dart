@@ -153,7 +153,8 @@ class _XoState extends LoopState<XoGame> {
       child: LayoutBuilder(builder: (context, box) {
         final s = box.biggest;
         final big = ready && m.ultimate;
-        var side = math.min(big ? s.width - 44 : s.width * 0.88, s.height * (big ? 0.6 : 0.52));
+        // نخلي عرض لسان الخروج من الجهتين (اللوحة تبقى بالنص وما يغطيها شي)
+        var side = math.min(s.width - 2 * kHudInset - 8, s.height * (big ? 0.6 : 0.52));
         boardRect = Rect.fromCenter(center: s.center(Offset.zero), width: side, height: side);
         magRect = Rect.zero;
         if (big) {

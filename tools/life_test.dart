@@ -1,6 +1,6 @@
 // الرجوع من الخلفية: flutter test tools/life_test.dart
 // كل لعبة على نفس الجهاز: إذا التطبيق راح للخلفية (طلع للرئيسية، قفل الشاشة)
-// اللعبة توگف بقائمة الإيقاف، وما تكمل وهو مو شايفها.
+// اللعبة تتجمد (بدون نافذة) وترجع تكمل وحدها لمّن يرجع.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:math' as math;
 
@@ -46,20 +46,20 @@ void main() {
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await t.pump(const Duration(milliseconds: 300));
-      expect(st.paused, isTrue, reason: 'وگفت لمّن راح للخلفية');
-      expect(find.text('إيقاف مؤقت'), findsOneWidget, reason: 'قائمة الإيقاف طالعة');
+      expect(st.paused, isTrue, reason: 'تجمدت لمّن راح للخلفية');
+      expect(find.text('إيقاف مؤقت'), findsNothing, reason: 'بدون نافذة إيقاف');
       final before = st.time;
       for (var i = 0; i < 10; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
-      expect(st.time, before, reason: 'الوقت ما يمشي وهي واگفة');
+      expect(st.time, before, reason: 'الوقت ما يمشي وهي بالخلفية');
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await t.tap(find.text('متابعة'));
       for (var i = 0; i < 5; i++) {
         await t.pump(const Duration(milliseconds: 100));
       }
-      expect(st.paused, isFalse, reason: 'ترجع تكمل بـ«متابعة»');
+      expect(st.paused, isFalse, reason: 'ترجع تكمل وحدها لمّن يرجع');
+      expect(st.time, greaterThan(before), reason: 'الوقت رجع يمشي');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
     });

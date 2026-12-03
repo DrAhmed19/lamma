@@ -229,65 +229,67 @@ String seatLabel(Session s, int p) {
   return p == s.me ? 'أنت' : s.nameOf(p);
 }
 
-/// المسافة اللي يحتاجها زر الإيقاف بالزاوية العلوية (الألعاب تخلي هذا المكان فاضي)
-const kHudInset = 62.0;
+/// المسافة اللي يحتاجها لسان الخروج من الحافة اليسرى (الألعاب تخلي هالمسافة فاضية)
+const kHudInset = 36.0;
 
 /// غلاف كل لعبة: خلفية + زر إيقاف + زر رجوع الجهاز يفتح الإيقاف.
-class GameScaffold extends StatelessWidget {
+class GameScaffold extends StatefulWidget {
   const GameScaffold({super.key, required this.child, required this.onPause, this.room, this.showPause = true, this.splitScreen = false});
-
-  /// الشاشة منقسمة لشخصين وجهاً لوجه (النص الفوق مقلوب): الزر بنص الحافة (المكان المحايد)
-  final bool splitScreen;
   final Widget child;
+
+  /// الخروج من اللعبة (بعد الضغط المطوّل على لسان الخروج)
   final VoidCallback onPause;
 
-  /// زر الإيقاف العايم (اللعبة اللي إلها شريط علوي تخفيه)
+  /// لسان الخروج يبين؟
   final bool showPause;
+
+  /// (قديم، ما يأثر: اللسان دائماً بنص الحافة)
+  final bool splitScreen;
 
   /// أونلاين: زر التفاعلات السريعة، وتظهر تفاعلات الباقين فوق اللعبة
   final RoomConn? room;
 
   @override
+  State<GameScaffold> createState() => _GameScaffoldState();
+}
+
+class _GameScaffoldState extends State<GameScaffold> {
+  final _tab = GlobalKey<_ExitTabState>();
+
+  @override
   Widget build(BuildContext context) {
+    final room = widget.room;
     return PopScope(
       canPop: false,
+      // زر الرجوع بالتلفون ما يطلّع مباشرة (حتى ما يطلع بالغلط بنص اللعب): يذكّره بالضغط المطوّل
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) onPause();
+        if (!didPop) _tab.currentState?.hint();
       },
       child: Scaffold(
         backgroundColor: C.bg,
         body: Stack(
           children: [
-            Positioned.fill(child: child),
-            // زر الإيقاف (والتفاعلات أونلاين) بنفس المكان بكل لعبة: الزاوية العلوية (يمين بالعربي)،
-            // برا الملعب. أي لعبة تخلي هذا المكان فاضي (kHudInset)
-            PositionedDirectional(
-              start: 10,
+            Positioned.fill(child: widget.child),
+            if (room != null) Positioned.fill(child: IgnorePointer(child: ReactLayer(room: room))),
+            // لسان الخروج بنص الحافة اليسرى، نفس المكان بكل لعبة، ولاصق بالحافة حتى ما يغطي اللعب
+            Positioned(
+              left: 0,
               top: 0,
-              bottom: splitScreen ? 0 : null,
-              child: SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.only(top: splitScreen ? 0 : 10),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (showPause)
-                        GlassIconButton(
-                          icon: Icons.pause_rounded,
-                          onTap: onPause,
-                          size: 42,
-                        ),
-                      if (room != null) ...[
-                        if (showPause) const SizedBox(height: 10),
-                        ReactButton(room: room!),
-                      ],
+              bottom: 0,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (widget.showPause) ExitTab(key: _tab, onExit: widget.onPause),
+                    if (room != null) ...[
+                      const SizedBox(height: 12),
+                      Padding(padding: const EdgeInsets.only(left: 4), child: ReactButton(room: room)),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
-            if (room != null) Positioned.fill(child: IgnorePointer(child: ReactLayer(room: room!))),
             // عدّاد الأداء: بس بنسخة المطوّر (ما يطلع للاعبين)
             if (kDebugMode)
               Positioned(
@@ -307,78 +309,138 @@ class GameScaffold extends StatelessWidget {
   }
 }
 
-enum PauseAction { resume, restart, exit }
+/// لسان الخروج: لاصق بحافة الشاشة. ضغطة مستمرة ثانية (حلقة تمتلي) = خروج من اللعبة.
+/// ضغطة قصيرة تطلع تلميح «اضغط مطوّلًا للخروج». بدون نافذة إيقاف.
+class ExitTab extends StatefulWidget {
+  const ExitTab({super.key, required this.onExit});
+  final VoidCallback onExit;
 
-Future<PauseAction> showPauseMenu(BuildContext context) async {
-  final r = await showGeneralDialog<PauseAction>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'pause',
-    barrierColor: alpha(Colors.black, 0.55),
-    transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (ctx, a1, a2) => const _PauseMenu(),
-    transitionBuilder: (ctx, anim, a2, child) {
-      final t = Curves.easeOutBack.transform(anim.value);
-      return Opacity(
-        opacity: anim.value,
-        child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
-      );
-    },
-  );
-  return r ?? PauseAction.resume;
+  /// وقت الضغط اللازم للخروج
+  static const hold = Duration(milliseconds: 900);
+
+  /// عرض اللسان (الألعاب تخلي هالمسافة من الحافة اليسرى)
+  static const width = 30.0;
+
+  @override
+  State<ExitTab> createState() => _ExitTabState();
 }
 
-class _PauseMenu extends StatelessWidget {
-  const _PauseMenu();
+class _ExitTabState extends State<ExitTab> with TickerProviderStateMixin {
+  late final AnimationController _fill = AnimationController(vsync: this, duration: ExitTab.hold)
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) {
+        Fx.mid();
+        widget.onExit();
+      }
+    });
+  late final AnimationController _tip = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  /// تلميح «اضغط مطوّلًا للخروج» (ضغطة قصيرة أو زر الرجوع بالتلفون)
+  void hint() {
+    _tip.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _fill.dispose();
+    _tip.dispose();
+    super.dispose();
+  }
+
+  void _down() {
+    Fx.tap();
+    _fill.forward(from: 0);
+  }
+
+  void _up() {
+    if (_fill.isCompleted) return;
+    if (_fill.value < 0.35) hint();
+    _fill.reverse();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Material(
-        color: Colors.transparent,
-        child: Container(
-          width: 300,
-          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(color: alpha(Colors.black, 0.3), blurRadius: 40),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('إيقاف مؤقت', textAlign: TextAlign.center, style: display(38, color: L.ink)),
-              const SizedBox(height: 18),
-              ChunkyButton(
-                label: 'متابعة',
-                icon: Icons.play_arrow_rounded,
-                color: const Color(0xFF3DB56E),
-                onTap: () => Navigator.pop(context, PauseAction.resume),
-              ),
-              const SizedBox(height: 8),
-              ChunkyButton(
-                label: 'إعادة اللعبة',
-                icon: Icons.replay_rounded,
-                filled: false,
-                onTap: () => Navigator.pop(context, PauseAction.restart),
-              ),
-              const SizedBox(height: 8),
-              ChunkyButton(
-                label: 'الخروج',
-                icon: Icons.grid_view_rounded,
-                filled: false,
-                onTap: () => Navigator.pop(context, PauseAction.exit),
-              ),
-            ],
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _down(),
+          onTapUp: (_) => _up(),
+          onTapCancel: _up,
+          child: AnimatedBuilder(
+            animation: _fill,
+            builder: (context, _) => CustomPaint(
+              size: const Size(ExitTab.width + 14, 74),
+              painter: _ExitTabPainter(_fill.value),
+            ),
           ),
         ),
-      ),
+        // التلميح يطلع جنبه ويختفي
+        AnimatedBuilder(
+            animation: _tip,
+            builder: (context, child) {
+              final v = _tip.value;
+              final o = _tip.isAnimating ? (v < 0.1 ? v / 0.1 : (v > 0.85 ? (1 - v) / 0.15 : 1.0)) : 0.0;
+              return Opacity(opacity: o.clamp(0.0, 1.0), child: child);
+            },
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(color: L.ink, borderRadius: BorderRadius.circular(14)),
+                child: Text('اضغط مطوّلًا للخروج', style: body(13.5, weight: FontWeight.w800, color: Colors.white)),
+              ),
+            ),
+        ),
+      ],
     );
   }
 }
+
+class _ExitTabPainter extends CustomPainter {
+  _ExitTabPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // لسان أبيض نصه لاصق بالحافة (مدوّر من اليمين بس)
+    final w = ExitTab.width, h = 64.0;
+    final top = (size.height - h) / 2;
+    final r = RRect.fromRectAndCorners(Rect.fromLTWH(-1, top, w + 1, h), topRight: const Radius.circular(18), bottomRight: const Radius.circular(18));
+    canvas.drawRRect(r.shift(const Offset(0, 3)), Paint()..color = alpha(const Color(0xFF1E325A), 0.3));
+    canvas.drawRRect(r, Paint()..color = Colors.white);
+    // الحلقة تمتلي أثناء الضغط
+    final c = Offset(w / 2, top + h / 2);
+    if (t > 0) {
+      canvas.drawCircle(c, 12, Paint()..color = alpha(const Color(0xFFF2545B), 0.15));
+      canvas.drawArc(Rect.fromCircle(center: c, radius: 12), -math.pi / 2, 2 * math.pi * t, false,
+          Paint()
+            ..color = const Color(0xFFF2545B)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.4
+            ..strokeCap = StrokeCap.round);
+    }
+    // علامة الخروج: سهم لليسار (برا اللعبة)
+    final p = Paint()
+      ..color = t > 0 ? const Color(0xFFF2545B) : L.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawLine(c + const Offset(5, 0), c + const Offset(-5, 0), p);
+    canvas.drawPath(
+        Path()
+          ..moveTo(c.dx - 1, c.dy - 4.5)
+          ..lineTo(c.dx - 5.5, c.dy)
+          ..lineTo(c.dx - 1, c.dy + 4.5),
+        p);
+  }
+
+  @override
+  bool shouldRepaint(_ExitTabPainter old) => old.t != t;
+}
+
+
 
 /// عد تنازلي 3-2-1-يلا. dual = نسخة مقلوبة للاعب المقابل.
 class Countdown extends StatefulWidget {

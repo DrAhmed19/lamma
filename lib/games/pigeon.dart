@@ -194,14 +194,6 @@ class _PigeonState extends LoopState<PigeonGame> {
     super.dispose();
   }
 
-  @override
-  Future<void> openPause() async {
-    if (paused) return;
-    Music.pause();
-    await super.openPause();
-    if (mounted && phase != GamePhase.over) Music.resume();
-  }
-
   /// مقياس الرسم حسب الشاشة (يكبر ويا الايباد واللابتوب)
   /// أونلاين: مقياس الرسم = مقياس العرض (الملعب يملي عرض التلفون)
   double get k => online && ready ? size.width / m.worldW : (math.min(size.width, size.height) / 400).clamp(0.8, 2.4).toDouble();
