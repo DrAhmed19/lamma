@@ -370,7 +370,7 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
                 child: LayoutBuilder(builder: (context, box) {
                   final w = box.maxWidth / math.max(1, ps.length);
                   // قبضتين بالعرض (ويا المسافات) لازم يكفّن حتى بـ8 لاعبين على تلفون صغير
-                  final fist = (math.min(w / 2.3, box.maxHeight * 0.42)).clamp(16.0, 76.0);
+                  final fist = (math.min(w / 2.3, (box.maxHeight - 96) / 1.2)).clamp(16.0, 76.0);
                   return Row(
                     children: [
                       for (final p in ps) Expanded(child: _playerCard(p, fist)),
