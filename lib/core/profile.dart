@@ -69,6 +69,13 @@ class Profile extends ChangeNotifier {
   /// آخر اختيار بشاشة «على هذا الجهاز» لكل لعبة: [عدد الأشخاص، رقم الطريقة، المستوى]
   final setupMem = <String, List<int>>{};
 
+  /// شروحات اللعب اللي شافها اللاعب (مرة وحدة لكل لعبة)
+  final seen = <String>{};
+  bool hasSeen(String id) => seen.contains(id);
+  void markSeen(String id) {
+    if (seen.add(id)) _save();
+  }
+
   void rememberSetup(String id, List<int> v) {
     setupMem[id] = v;
     _save();
@@ -144,6 +151,7 @@ class Profile extends ChangeNotifier {
       if (sm != null) {
         (jsonDecode(sm) as Map<String, dynamic>).forEach((k, v) => setupMem[k] = [for (final x in v as List) x as int]);
       }
+      seen.addAll(_p!.getStringList('seen') ?? const []);
       final ws = _p!.getString('winStreak');
       if (ws != null) {
         (jsonDecode(ws) as Map<String, dynamic>).forEach((k, v) => winStreak[k] = v as int);
@@ -167,6 +175,7 @@ class Profile extends ChangeNotifier {
       await p.setString('winStreak', jsonEncode(winStreak));
       await p.setString('blocked', jsonEncode(blocked));
       await p.setString('setupMem', jsonEncode(setupMem));
+      await p.setStringList('seen', seen.toList());
     } catch (_) {}
   }
 

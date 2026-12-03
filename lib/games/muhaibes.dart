@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/draw.dart';
 import '../core/fx.dart';
 import '../core/loop.dart';
+import '../core/profile.dart';
 import '../core/sfx.dart';
 import '../logic/muhaibes_logic.dart';
 import '../net/room.dart';
@@ -49,6 +50,9 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
   final Map<int, double> openAt = {};
   double revealAt = -10, endAt = 0;
   bool showOver = false;
+
+  /// شرح اللعبة: يطلع تلقائياً أول مرة، وزر «؟» يفتحه بأي وقت
+  bool showHelp = false, _helpChecked = false;
   String _sig = '';
   int _lastTick = -1;
 
@@ -110,6 +114,10 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
       }
     }
     if (!ready) return;
+    if (!_helpChecked) {
+      _helpChecked = true;
+      if (!Profile.I.hasSeen('muhaibes')) setState(() => showHelp = true);
+    }
     // نعيد بناء الواجهة بس لمّن تتغير الحالة (السيرفر يدز 4 مرات بالثانية)
     final sig = '${m.phase}|${m.opened}|${m.ring}|${m.aim}|${m.hider}|${m.leader}|${m.teamScore}|${m.out}|${m.holding}|${m.over}';
     if (sig != _sig) {
@@ -162,24 +170,34 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
 
   String _name(int p) => p == me ? 'أنت' : session.nameOf(p);
 
-  String get _status {
-    if (m.over) return 'فاز ${_teamNames[m.winTeam]}!';
+  /// لوحة الخطوة: عنوان قصير + سطر يشرح ماذا تفعل بالضبط الآن
+  ({String t, String s, Color c, IconData i}) get _banner {
+    const hide = Icons.visibility_off_rounded, look = Icons.search_rounded, tap = Icons.touch_app_rounded;
+    if (m.over) return (t: 'فاز ${_teamNames[m.winTeam]}!', s: 'مباراة ممتازة', c: _gold, i: Icons.emoji_events_rounded);
+    final holdingMe = me >= 0 && myTeam == m.holding;
     switch (m.phase) {
       case 'hide':
-        if (me == m.hider) return 'اختر القبضة التي تخبّئ فيها المحبس';
-        if (me >= 0 && myTeam == m.holding) return '${_name(m.hider)} يخبّئ المحبس... حرّك قبضاتك للتمويه';
-        return '${_name(m.hider)} يخبّئ المحبس...';
+        if (me == m.hider) return (t: 'دورك: خبّئ المحبس', s: 'اضغط إحدى قبضاتك السفلية ليكون المحبس فيها', c: _gold, i: hide);
+        if (holdingMe) return (t: '${_name(m.hider)} يخبّئ المحبس', s: 'حرّك قبضاتك بالضغط عليها لتضليل الخصم', c: _teamColors[m.holding], i: hide);
+        return (t: 'الخصم يخبّئ المحبس', s: 'انتظر قليلًا ثم ابحث عنه', c: _teamColors[m.holding], i: hide);
       case 'guess':
-        if (me == m.leader) return selected < 0 ? 'اختر قبضة من قبضات الخصم' : 'طالعة أم بات؟';
-        if (me >= 0 && myTeam == m.holding) return '${_name(m.leader)} يبحث عن المحبس... اضغط قبضاتك لتحريكها';
-        return '${_name(m.leader)} يبحث عن المحبس';
+        if (me == m.leader) {
+          return selected < 0
+              ? (t: 'دورك: ابحث عن المحبس', s: 'اضغط إحدى قبضات الخصم في الأعلى', c: _gold, i: look)
+              : (t: 'ماذا تفعل بهذه القبضة؟', s: 'طالعة: فارغة فتُفتح  ·  بات: المحبس فيها', c: _gold, i: tap);
+        }
+        if (holdingMe) return (t: '${_name(m.leader)} يبحث عن المحبس', s: 'اضغط قبضاتك لتحريكها وتضليله', c: _teamColors[m.holding], i: look);
+        if (me >= 0) return (t: '${_name(m.leader)} قائدكم يبحث', s: 'ساعدوه بالكلام: أين تظنون المحبس؟', c: _teamColors[m.guessing], i: look);
+        return (t: '${_name(m.leader)} يبحث عن المحبس', s: 'أنت تتفرج', c: _teamColors[m.guessing], i: look);
       default:
         final who = _teamNames[m.lastTeam];
-        final pts = '+${m.lastPts} ل$who';
+        final pts = '+${m.lastPts} نقطة لـ$who';
         if (m.lastAct == 'bat') {
-          return m.lastTeam != m.holding ? 'بات صحيحة! $pts' : 'بات خاطئة! $pts';
+          return m.lastTeam != m.holding
+              ? (t: 'بات صحيحة!', s: pts, c: _teamColors[m.lastTeam], i: Icons.check_circle_rounded)
+              : (t: 'بات خاطئة!', s: pts, c: _teamColors[m.lastTeam], i: Icons.cancel_rounded);
         }
-        return 'المحبس في القبضة! $pts';
+        return (t: 'المحبس كان في هذه القبضة!', s: pts, c: _teamColors[m.lastTeam], i: Icons.circle_outlined);
     }
   }
 
@@ -210,6 +228,13 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
               ),
             ),
           if (ready) NetBanner(session: session, players: m.players),
+          if (ready && showHelp)
+            Positioned.fill(
+              child: _HowTo(onClose: () {
+                Profile.I.markSeen('muhaibes');
+                setState(() => showHelp = false);
+              }),
+            ),
           if (showOver)
             Positioned.fill(
               child: ResultOverlay(
@@ -261,28 +286,68 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
       );
     }
 
-    return Row(children: [side(myTeam), const SizedBox(width: 8), side(1 - myTeam)]);
+    return Row(children: [
+      side(myTeam),
+      const SizedBox(width: 8),
+      side(1 - myTeam),
+      const SizedBox(width: 8),
+      Pressable(
+        onTap: () => setState(() => showHelp = true),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: alpha(Colors.black, 0.25), offset: const Offset(0, 3))]),
+          child: const Icon(Icons.help_outline_rounded, color: Color(0xFFC2185B), size: 24),
+        ),
+      ),
+    ]);
   }
 
   Widget _statusBox() {
     final timed = m.phase != 'reveal' && !m.over;
     final total = m.phase == 'hide' ? m.hideSecs : m.moveSecs;
+    final b = _banner;
+    // دورك: يلمع الإطار حتى ما يفوتك
+    final mine = (m.phase == 'hide' && me == m.hider) || (m.phase == 'guess' && me == m.leader);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: alpha(Colors.black, 0.3), offset: const Offset(0, 4))]),
-            child: Text(_status, textAlign: TextAlign.center, style: body(15, weight: FontWeight.w800, color: L.ink)),
+            constraints: const BoxConstraints(maxWidth: 460),
+            padding: const EdgeInsets.fromLTRB(10, 8, 16, 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: mine ? Border.all(color: _gold, width: 3) : null,
+              boxShadow: [BoxShadow(color: alpha(Colors.black, 0.3), offset: const Offset(0, 4))],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: b.c, shape: BoxShape.circle),
+                  child: Icon(b.i, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(b.t, maxLines: 1, overflow: TextOverflow.ellipsis, style: body(15.5, weight: FontWeight.w800, color: L.ink)),
+                      Text(b.s, maxLines: 2, overflow: TextOverflow.ellipsis, style: body(12.5, color: L.muted)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           if (timed) ...[
             const SizedBox(height: 6),
-            SizedBox(
-              height: 6,
-              width: 220,
-              child: CustomPaint(painter: _TimerBar(this, total)),
-            ),
+            SizedBox(height: 6, width: 220, child: CustomPaint(painter: _TimerBar(this, total))),
           ],
         ],
       ),
@@ -297,18 +362,51 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
       child: CustomPaint(
         painter: _RugPainter(c, holding: team == m.holding),
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth / math.max(1, ps.length);
-        // قبضتين بالعرض (ويا المسافات) لازم يكفّن حتى بـ8 لاعبين على تلفون صغير
-        final fist = (math.min(w / 2.3, box.maxHeight * 0.42)).clamp(16.0, 72.0);
-        return Row(
-          children: [
-            for (final p in ps) Expanded(child: _playerCard(p, fist)),
-          ],
-        );
-      }),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+          child: Column(
+            children: [
+              _teamChip(team),
+              Expanded(
+                child: LayoutBuilder(builder: (context, box) {
+                  final w = box.maxWidth / math.max(1, ps.length);
+                  // قبضتين بالعرض (ويا المسافات) لازم يكفّن حتى بـ8 لاعبين على تلفون صغير
+                  final fist = (math.min(w / 2.3, box.maxHeight * 0.42)).clamp(16.0, 76.0);
+                  return Row(
+                    children: [
+                      for (final p in ps) Expanded(child: _playerCard(p, fist)),
+                    ],
+                  );
+                }),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  /// شريط صغير فوق كل سجادة: اسم الفريق، ومن عنده المحبس
+  Widget _teamChip(int team) {
+    final holding = team == m.holding;
+    final mine = me >= 0 && team == myTeam;
+    return SizedBox(
+      height: 22,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(color: holding ? _gold : alpha(Colors.white, 0.85), borderRadius: BorderRadius.circular(11)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (holding) ...[const SizedBox(width: 16, height: 16, child: CustomPaint(painter: _RingIcon())), const SizedBox(width: 4)],
+                Text(holding ? (mine ? 'فريقك عنده المحبس' : 'المحبس عند هذا الفريق') : (mine ? 'فريقك يبحث' : 'هذا الفريق يبحث'),
+                    style: body(11.5, weight: FontWeight.w800, color: holding ? const Color(0xFF5A3A00) : L.ink)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -385,6 +483,22 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
 
   Widget _actionBar() {
     final show = m.phase == 'guess' && me == m.leader && selected >= 0 && !m.over;
+    Widget btn(String title, String sub, Color c, Color ink, String a) => Expanded(
+          child: Chunky(
+            color: c,
+            radius: 18,
+            edge: 5,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            onTap: () => _act(a),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: display(22, color: ink)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: body(11.5, weight: FontWeight.w700, color: alpha(ink, 0.85))),
+              ],
+            ),
+          ),
+        );
     return AnimatedSize(
       duration: const Duration(milliseconds: 180),
       child: !show
@@ -393,18 +507,153 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
               padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
-                  Expanded(
-                    child: BigButton(label: 'طالعة', icon: Icons.back_hand_rounded, filled: false, onTap: () => _act('open')),
-                  ),
+                  btn('طالعة', 'فارغة، افتحها', const Color(0xFFFFFFFF), L.ink, 'open'),
                   const SizedBox(width: 10),
-                  Expanded(
-                    child: BigButton(label: 'بات', icon: Icons.touch_app_rounded, color: _gold, onTap: () => _act('bat')),
-                  ),
+                  btn('بات', 'المحبس فيها!', _gold, const Color(0xFF5A3A00), 'bat'),
                 ],
               ),
             ),
     );
   }
+}
+
+/// شرح اللعبة (أول مرة، وزر «؟»): 4 بطاقات برسوم
+class _HowTo extends StatefulWidget {
+  const _HowTo({required this.onClose});
+  final VoidCallback onClose;
+
+  @override
+  State<_HowTo> createState() => _HowToState();
+}
+
+class _HowToState extends State<_HowTo> {
+  int page = 0;
+
+  static const _pages = [
+    ('فريقان ومحبس واحد', 'لكل لاعب قبضتان. المحبس (الخاتم) مخبّأ في قبضة واحدة عند أحد الفريقين، والفريق الآخر يحاول أن يجده.'),
+    ('التخبئة', 'لاعب من الفريق المخبّئ يختار قبضته بالسر. وبقية فريقه يحرّكون قبضاتهم ليضلّلوا الخصم.'),
+    ('البحث', 'قائد الفريق الآخر يضغط قبضة: «طالعة» تعني أنها فارغة فتُفتح، و«بات» تعني أن المحبس فيها.'),
+    ('النقاط', 'بات صحيحة: يأخذ فريقك نقاطًا بعدد القبضات المغلقة وينتقل المحبس إليك. بات خاطئة: تذهب النقاط للخصم. أول فريق يصل إلى 15 يفوز.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final last = page == _pages.length - 1;
+    final pg = _pages[page];
+    return Material(
+      color: alpha(Colors.black, 0.6),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26), boxShadow: [BoxShadow(color: alpha(Colors.black, 0.35), offset: const Offset(0, 6))]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(height: 120, width: double.infinity, child: CustomPaint(painter: _HowToArt(page))),
+                    const SizedBox(height: 10),
+                    Text(pg.$1, style: display(24, color: const Color(0xFFC2185B))),
+                    const SizedBox(height: 6),
+                    Text(pg.$2, textAlign: TextAlign.center, style: body(14.5, color: L.ink)),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < _pages.length; i++)
+                          Container(
+                            width: i == page ? 18 : 8,
+                            height: 8,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(color: i == page ? const Color(0xFFC2185B) : const Color(0xFFE0D0D8), borderRadius: BorderRadius.circular(4)),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        if (!last) ...[
+                          Pressable(
+                            onTap: widget.onClose,
+                            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Text('تخطّي', style: body(14, weight: FontWeight.w700, color: L.muted))),
+                          ),
+                        ],
+                        Expanded(
+                          child: BigButton(
+                            label: last ? 'فهمت، ابدأ' : 'التالي',
+                            color: const Color(0xFFC2185B),
+                            onTap: () => last ? widget.onClose() : setState(() => page++),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// رسوم الشرح: قبضات بسيطة وخاتم، لكل بطاقة مشهد
+class _HowToArt extends CustomPainter {
+  _HowToArt(this.page);
+  final int page;
+
+  void _fist(Canvas canvas, Offset c, double r, {Color sleeve = const Color(0xFFFF4D6A), bool open = false, bool ring = false, bool mark = false}) {
+    final skin = Paint()..color = const Color(0xFFE8A878);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(0, r * 0.9), width: r * 1.5, height: r * 0.7), Radius.circular(r * 0.2)), Paint()..color = sleeve);
+    if (open) {
+      for (var i = 0; i < 4; i++) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate((i - 1.5) * r * 0.42, -r * 0.45), width: r * 0.34, height: r * 0.9), Radius.circular(r * 0.17)), skin);
+      }
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(0, r * 0.2), width: r * 1.6, height: r * 0.9), Radius.circular(r * 0.3)), skin);
+    } else {
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: r * 1.7, height: r * 1.5), Radius.circular(r * 0.5)), skin);
+      for (var i = 0; i < 4; i++) {
+        canvas.drawCircle(c.translate((i - 1.5) * r * 0.42, -r * 0.55), r * 0.22, skin);
+      }
+      canvas.drawArc(Rect.fromCenter(center: c.translate(0, r * 0.1), width: r * 1.2, height: r * 0.5), 0.2, math.pi - 0.4, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = const Color(0xFF8A5530));
+    }
+    if (ring) _paintRing(canvas, c.translate(0, r * 0.05), r * 0.3);
+    if (mark) {
+      final tp = TextPainter(text: TextSpan(text: '؟', style: TextStyle(fontSize: r * 1.1, fontWeight: FontWeight.w900, color: _gold)), textDirection: TextDirection.rtl)..layout();
+      tp.paint(canvas, c.translate(-tp.width / 2, -r * 1.9));
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final r = math.min(w / 11, h / 3.2);
+    final y = h * 0.55;
+    switch (page) {
+      case 0:
+        for (var i = 0; i < 4; i++) {
+          _fist(canvas, Offset(w * (0.2 + i * 0.2), y), r, sleeve: _teamColors[0], ring: false, mark: i == 2);
+        }
+      case 1:
+        for (var i = 0; i < 4; i++) {
+          _fist(canvas, Offset(w * (0.2 + i * 0.2), y), r, sleeve: _teamColors[0], ring: i == 1);
+        }
+      case 2:
+        _fist(canvas, Offset(w * 0.28, y), r * 1.1, sleeve: _teamColors[0], open: true);
+        _fist(canvas, Offset(w * 0.72, y), r * 1.1, sleeve: _teamColors[0], ring: true);
+      default:
+        _fist(canvas, Offset(w * 0.25, y), r * 1.1, sleeve: _teamColors[1], ring: true);
+        final tp = TextPainter(text: const TextSpan(text: '15', style: TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: _gold)), textDirection: TextDirection.ltr)..layout();
+        tp.paint(canvas, Offset(w * 0.62, y - tp.height * 0.55));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HowToArt old) => old.page != page;
 }
 
 /// خلفية: ديوانية دافية بنقش معينات خفيف (تنرسم مرة)
@@ -566,6 +815,16 @@ class _FistPainter extends CustomPainter {
       canvas.drawCircle(Offset(w / 2, h * 0.5), w * 0.62, Paint()..color = alpha(_gold, 0.12 + 0.08 * math.sin(s.time * 5)));
     }
 
+    // القائد: قبضات الخصم المغلقة كلها قابلة للضغط، نلمّعها بخفة حتى يعرف وين يضغط
+    if (m.phase == 'guess' && s.me == m.leader && mine && !m.opened[f] && !aimed) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(-w * 0.04, h * 0.02, w * 1.08, h * 0.96), Radius.circular(w * 0.3)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = alpha(Colors.white, 0.35 + 0.25 * math.sin(s.time * 4)),
+      );
+    }
     // ظل على الأرض
     canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.5, h * 0.93), width: w * 0.86, height: h * 0.1), Paint()..color = alpha(Colors.black, 0.28));
 
