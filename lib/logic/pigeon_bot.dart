@@ -31,7 +31,8 @@ class PigeonBot {
     final lv = level.clamp(0, 2);
     final b = _target(m, p);
     if (b == null) return null;
-    final w = (const [900, 550, 300][lv] + r.nextInt(300));
+    // وقت بين الرميات (الإنسان ياخذ 2-3 ثواني يسحب ويصوّب): السهل أبطأ منه، الصعب أسرع شوية
+    final w = (const [3000, 2100, 1700][lv] + r.nextInt(const [1400, 1000, 800][lv]));
     if (peek) return {'w': w};
     final a = m.anchor(p);
     final h = m.worldH;
@@ -43,7 +44,8 @@ class PigeonBot {
       pw = (((d * 1.12) / h - 0.5) / 0.75).clamp(0.45, 1.0);
       final speed = h * (0.6 + 0.9 * pw);
       final t = d / speed;
-      final lead = const [0.35, 0.8, 1.0][lv];
+      // يحسب حركة الحمامة قدّام (السهل ما يحسبها، فيخطي الطايرة)
+      final lead = const [0.6, 0.4, 0.38][lv];
       tx = b.x + b.vx * t * lead;
       ty = b.y + b.vy * t * lead;
     }
@@ -51,7 +53,7 @@ class PigeonBot {
     final fy = m.isTop(p) ? 1.0 : -1.0;
     if (dy * fy < 8) dy = 8 * fy;
     // خطأ بالتصويب
-    final err = (r.nextDouble() - 0.5) * 2 * const [0.14, 0.06, 0.016][lv];
+    final err = (r.nextDouble() - 0.5) * 2 * const [0.6, 0.4, 0.38][lv];
     final ang = math.atan2(dy, dx) + err;
     final len = math.sqrt(dx * dx + dy * dy);
     return {'m': 'shot', 'dx': math.cos(ang) * len, 'dy': math.sin(ang) * len, 'pw': pw, 'w': w};

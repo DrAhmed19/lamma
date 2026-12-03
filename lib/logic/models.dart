@@ -34,19 +34,25 @@ Map<String, dynamic>? botMove(GameModel m, int player, int level, math.Random r,
   if (m is DominoModel) {
     if (m.over) return null;
     if (m.phase == 'round') return m.nextOk[player] ? null : {'a': 'next'};
-    return DominoBot.move(m, player, const [1, 3, 4][level.clamp(0, 2)], r);
+    // درجات العقل الداخلية (0-4): الوحش (4) كان للصعب وما ينغلب، هسة الصعب = 3
+    return DominoBot.move(m, player, const [1, 2, 3][level.clamp(0, 2)], r);
   }
   if (m is QuizModel) {
     if (!m.started || m.reveal || m.over || m.answers[player] >= 0 || m.out[player]) return null;
-    // وقت جوابه ثابت لكل سؤال (الأقوى أسرع)، وبعدها يجاوب صح باحتمال حسب المستوى
+    // مثل الإنسان: لكل سؤال يا يعرف الجواب (يجاوب بسرعة وصح) يا ما يعرفه (يتردد وبعدين يحزر).
+    // فمرات يسبقني ومرات أسبقه. كل شي ثابت للسؤال (hash) حتى ما يتغير كل إطار.
     final lv = level.clamp(0, 2);
-    final wait = const [6.0, 4.0, 2.5][lv] + ((m.qi * 37 + player * 11) % 30) / 10;
+    int h(int k) => ((m.qi + 1) * 7919 + player * 104729 + k * 1299709 + m.current.$1.length * 131) & 0x7fffffff;
+    double u(int k) => (h(k) % 10000) / 10000;
+    final knows = u(1) < const [0.45, 0.6, 0.75][lv];
+    final wait = knows
+        ? const [3.5, 2.8, 2.0][lv] + u(2) * const [4.0, 3.5, 3.0][lv]
+        : const [6.0, 5.5, 5.0][lv] + u(2) * 4.0;
     if (m.time - m.askedAt < wait) return null;
     if (peek) return const {};
-    final right = r.nextDouble() < const [0.4, 0.65, 0.85][lv];
     final c = m.current.$3;
-    var a = c;
-    if (!right) a = (c + 1 + r.nextInt(3)) % 4;
+    // ما يعرفه: يحزر (ربع الأحيان يطلع صح)
+    final a = knows ? c : (u(3) < 0.25 ? c : (c + 1 + (h(4) % 3)) % 4);
     return {'m': 'ans', 'a': a};
   }
   if (m is ReactionModel) {
@@ -54,11 +60,12 @@ Map<String, dynamic>? botMove(GameModel m, int player, int level, math.Random r,
     final lv = level.clamp(0, 2);
     final key = (m.nextAt * 1000).round() + player * 13 + m.score[0] * 7;
     if (m.rs == ReactionModel.go) {
-      final due = const [0.62, 0.42, 0.27][lv] + (key % 20) / 100;
+      // الإنسان بالتلفون يضغط بعد 0.35-0.45 ثانية: السهل أبطأ بوضوح، الصعب قريب من السريع
+      final due = const [0.70, 0.48, 0.36][lv] + (key % 20) / 100 * const [1.25, 1.0, 0.75][lv];
       if (m.time - m.goAt < due) return null;
     } else if (m.rs == ReactionModel.decoy) {
       // الضعيف يقع بالخدعة أحياناً
-      final falls = (key % 100) < const [35, 10, 0][lv];
+      final falls = (key % 100) < const [35, 15, 5][lv];
       if (!falls || m.time < m.decoyEnd - 0.3) return null;
     } else {
       return null;
@@ -73,7 +80,8 @@ Map<String, dynamic>? botMove(GameModel m, int player, int level, math.Random r,
   }
   if (m is TugModel) {
     if (m.over || m.counting) return null;
-    final rate = const [3.5, 5.5, 8.0][level.clamp(0, 2)];
+    // ضغطات بالثانية (الإنسان العادي 6-7)
+    final rate = const [4.0, 5.5, 7.0][level.clamp(0, 2)];
     final want = (rate * (m.time - m.startAt) * (0.9 + 0.2 * ((m.time * 3).floor() % 2))).floor();
     if (m.stopping) return null;
     if (m.taps[player] >= want) return null;

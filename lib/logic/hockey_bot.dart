@@ -17,10 +17,10 @@ class HockeyBot {
     final sp = math.sqrt(m.puckVx * m.puckVx + m.puckVy * m.puckVy);
     // خطأ ثابت لكل نص ثانية (مو يهتز كل إطار)
     final seed = (m.time * 2).floor() + p * 31;
-    final noise = (((seed * 7919) % 1000) / 1000 - 0.5) * const [0.30, 0.15, 0.04][lv];
+    final noise = (((seed * 7919) % 1000) / 1000 - 0.5) * const [0.42, 0.26, 0.14][lv];
     var tx = 0.5, ty = ownY - sgn * h * 0.14;
     final cornered = mine && sp < 0.4 && (uy - ownY).abs() <= 0.2;
-    final canAttack = mine && sp < const [1.8, 3.0, 9.0][lv] && !cornered;
+    final canAttack = mine && sp < const [1.4, 2.4, 4.5][lv] && !cornered;
     if (cornered) {
       // القرص لازگ بنهاية ساحتي: أوقف جنبه (جهة الوسط) وأخطف بالمضرب لفوگ
       final dx = ux < 0.5 ? 1.0 : -1.0;
@@ -50,13 +50,13 @@ class HockeyBot {
       }
     } else {
       // دفاع: يتابع القرص بالعرض قدام المرمى
-      final follow = const [0.55, 0.8, 1.0][lv];
+      final follow = const [0.45, 0.65, 0.82][lv];
       tx = 0.5 + (ux - 0.5) * follow + noise;
       // إذا القرص يجي صوبي بسرعة، يتقدم شوية
       ty = ownY - sgn * h * (m.puckVy * sgn > 0.6 ? 0.1 : 0.15);
     }
     // الضعيف أبطأ: يتحرك جزء من المسافة
-    final k = const [0.55, 0.8, 1.0][lv];
+    final k = const [0.42, 0.6, 0.78][lv];
     tx = m.padX[p] + (tx - m.padX[p]) * k;
     ty = m.padY[p] + (ty - m.padY[p]) * k;
     return {'m': 'pad', 'x': m.cx(tx), 'y': m.cy(p, ty), 'w': 0};

@@ -9,7 +9,8 @@ class XoBot {
     if (m.over || m.turn != p) return null;
     final moves = [for (var i = 0; i < m.board.length; i++) if (m.legal(i)) i];
     if (moves.isEmpty) return null;
-    final slip = const [0.45, 0.12, 0.05][m.level];
+    // يسهى (حركة عشوائية) بهالنسبة. الإنسان العادي لازم يگدر يغلب السهل والمتوسط، والصعب تحدي
+    final slip = const [0.55, 0.25, 0.2][m.level];
     int pick;
     if (r.nextDouble() < slip) {
       // يسهى: بس إذا عنده فوز حاضر ياخذه
@@ -28,7 +29,8 @@ class XoBot {
   static XoModel _copy(XoModel m) => XoModel.restore(m.toJson());
 
   static int _best(XoModel m, List<int> moves, math.Random r) {
-    final depth = m.ultimate ? (m.zone < 0 ? 2 : 3) : (m.level == 1 ? 8 : 9);
+    // المتوسط يشوف حركتين قدّام بس (يسد التهديد الواضح، بس تفوته الفخاخ)
+    final depth = m.ultimate ? 2 : (m.level == 1 ? 4 : 9);
     var best = moves.first;
     var bestV = -1e9;
     for (final i in moves..shuffle(r)) {

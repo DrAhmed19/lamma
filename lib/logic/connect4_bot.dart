@@ -22,7 +22,8 @@ class Connect4Bot {
     if (m.over || m.turn != p) return null;
     final all = moves(m, p);
     if (all.isEmpty) return null;
-    final slip = const [0.4, 0.12, 0.05][m.level];
+    // يسهى بهالنسبة (حركة آمنة عشوائية). كان 12% بالمتوسط وما ينغلب
+    final slip = const [0.5, 0.2, 0.05][m.level];
     all.shuffle(r);
     // فوز حاضر دائماً ياخذه
     for (final mv in all) {
@@ -38,7 +39,8 @@ class Connect4Bot {
       final pool = safe.isEmpty ? all : safe;
       return pool[r.nextInt(pool.length)];
     }
-    final depth = m.level == 0 ? 5 : 3;
+    // العمق يزيد ويا المستوى (كان السهل 5 والباقي 3، فالسهل صار أقوى من الصعب)
+    final depth = const [2, 3, 4][m.level];
     var best = all.first;
     var bestV = -1e9;
     for (final mv in all) {
