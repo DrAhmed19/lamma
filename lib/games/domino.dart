@@ -549,11 +549,13 @@ class _DominoState extends LoopState<DominoGame> {
   }
 
   /// اسم الجهة (لاعب أو فريق)
-  String sideName(int s) {
-    if (m.players == 2) return nameOf(s);
+  String sideName(int s) => nameOf(s);
+
+  /// ترتيب العرض: أنا أول وبعدين الباقي بالدور
+  List<int> get _order {
     final me = online ? session.me : (humans.length == 1 ? humans.first : -1);
-    if (me >= 0 && m.sideOf(me) == s) return 'فريقك';
-    return '${nameOf(s)} و${nameOf(s + 2)}';
+    final start = me >= 0 ? me : 0;
+    return [for (var k = 0; k < m.players; k++) (start + k) % m.players];
   }
 
   /// «ل» + الاسم (للكمبيوتر، لأحمد)
@@ -655,8 +657,7 @@ class _DominoState extends LoopState<DominoGame> {
               child: ResultOverlay(
                 winner: m.winSide,
                 scores: m.side,
-                seats: m.players == 4 ? const [0, 1] : null,
-                names: [sideName(0), sideName(1)],
+                names: [for (var p = 0; p < m.players; p++) sideName(p)],
                 menuLabel: online ? 'الغرفة' : null,
                 onMenu: roomMenu(context, session),
                 session: session,
@@ -717,7 +718,7 @@ class _DominoState extends LoopState<DominoGame> {
 
   Widget _scoreBar() {
     Widget chip(int s) {
-      final c = m.players == 4 ? C.players[s] : colorOf(s);
+      final c = colorOf(s);
       return Expanded(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -733,8 +734,14 @@ class _DominoState extends LoopState<DominoGame> {
       );
     }
 
-    final mine = vp >= 0 ? m.sideOf(vp) : 0;
-    return Row(children: [chip(mine), const SizedBox(width: 8), chip(1 - mine)]);
+    // كل لاعب نتيجته (بأربعة: صفين، أنا أول)
+    final o = _order;
+    if (o.length == 2) return Row(children: [chip(o[0]), const SizedBox(width: 8), chip(o[1])]);
+    return Column(children: [
+      Row(children: [chip(o[0]), const SizedBox(width: 8), chip(o[1])]),
+      const SizedBox(height: 6),
+      Row(children: [chip(o[2]), const SizedBox(width: 8), chip(o[3])]),
+    ]);
   }
 
   /// قطع لاعب: مروحة متراكبة قريبة من صورته (ظهرها، أو مكشوفة بنتيجة الجولة)
@@ -1164,10 +1171,11 @@ class _DominoState extends LoopState<DominoGame> {
         : mySide < 0
             ? 'الجولة لـ${sideName(w)}'
             : (w == mySide ? 'فزت بالجولة!' : 'خسرت الجولة');
-    final reached = m.side.any((s) => s >= m.goal) && m.side[0] != m.side[1];
+    final top = m.side.reduce((a, b) => a > b ? a : b);
+    final reached = top >= m.goal && m.side.where((v) => v == top).length == 1;
     final waiting = online && me >= 0 && m.nextOk[me];
     Widget row(int s) {
-      final c = m.players == 4 ? C.players[s] : colorOf(s);
+      final c = colorOf(s);
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1203,7 +1211,7 @@ class _DominoState extends LoopState<DominoGame> {
                 Expanded(child: Text('الجولة ${m.round + 1}', style: body(13, color: C.muted))),
                 Text('الهدف ${m.goal}', style: body(13, weight: FontWeight.w800, color: _gold)),
               ]),
-              for (final s in [if (mySide >= 0) mySide, 1 - (mySide >= 0 ? mySide : 1), if (mySide < 0) 1]) row(s),
+              for (final s in _order) row(s),
               const SizedBox(height: 12),
               waiting
                   ? Text('بانتظار الآخرين...', style: body(15, color: C.muted))

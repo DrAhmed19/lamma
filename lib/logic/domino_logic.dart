@@ -45,7 +45,7 @@ class DominoModel extends GameModel {
         turnAt = (j['ta'] as num).toDouble(),
         mustStart = j['must'] as int,
         side = [for (final v in j['ss'] as List) v as int],
-        roundPts = [for (final v in (j['rp'] as List? ?? const [0, 0])) v as int],
+        roundPts = [for (final v in (j['rp'] as List? ?? List.filled(j['players'] as int, 0))) v as int],
         round = j['round'] as int,
         phase = j['ph'] as String,
         roundAt = (j['ra'] as num).toDouble(),
@@ -95,7 +95,9 @@ class DominoModel extends GameModel {
   @override
   bool get secret => true;
   @override
-  bool get teams => players == 4;
+  /// قرار صاحب المشروع (3/12): بأربعة كل واحد لنفسه (مو فريقين)
+  @override
+  bool get teams => false;
 
   /// وضع الخمسات، والهدف
   final bool fives;
@@ -133,8 +135,8 @@ class DominoModel extends GameModel {
   int mustStart = -1;
 
   /// نقاط الجهتين (لاعبين: كل لاعب جهة، أربعة: كل فريق جهة)، واللي انربح بهالجولة
-  List<int> side = [0, 0];
-  List<int> roundPts = [0, 0];
+  late List<int> side = List.filled(players, 0);
+  late List<int> roundPts = List.filled(players, 0);
   int round = 0;
 
   /// play = اللعب، round = نتيجة الجولة تنعرض، والقطع كلها مكشوفة
@@ -144,11 +146,12 @@ class DominoModel extends GameModel {
   /// آخر جولة: domino / block / tie / reach (وصل الهدف بنص الجولة)، والجهة، وكم، ومنو
   String lastKind = '';
   int lastSide = -1, lastPts = 0, lastBy = -1;
-  List<int> lastSums = [0, 0];
+  late List<int> lastSums = List.filled(players, 0);
   int winSide = -1;
   bool finished = false;
 
-  int sideOf(int p) => players == 4 ? p % 2 : p;
+  /// كل لاعب جهة نفسه (النقاط لكل لاعب)
+  int sideOf(int p) => p;
   int get chainLen => chain.length ~/ 3;
   int get leftEnd => chain.isEmpty ? -1 : chain[1];
   int get rightEnd => chain.isEmpty ? -1 : chain[chain.length - 1];
@@ -275,7 +278,7 @@ class DominoModel extends GameModel {
     dn = [];
     anchor = 0;
     phase = 'play';
-    roundPts = [0, 0];
+    roundPts = List.filled(players, 0);
     nextOk = List.filled(players, false);
     if (fives || round == 0 || lastBy < 0) {
       // أعلى دبل (أو أعلى قطعة إذا ماكو دبل بالأيادي). بالخمسات كل جولة تبدي بالسبينر بالنص.
@@ -372,29 +375,28 @@ class DominoModel extends GameModel {
   }
 
   void _endRound(String kind, int by) {
-    final sums = [0, 0];
-    for (var p = 0; p < players; p++) {
-      sums[sideOf(p)] += handSum(p);
-    }
+    // مجموع كل لاعب (كل واحد لنفسه)
+    final sums = [for (var p = 0; p < players; p++) handSum(p)];
+    final total = sums.fold<int>(0, (a, b) => a + b);
     var w = -1, pts = 0, starter = by;
     if (kind == 'reach') {
-      w = sideOf(by);
+      w = by;
     } else if (kind == 'domino') {
-      w = sideOf(by);
-      pts = sums[1 - w];
-    } else if (sums[0] != sums[1]) {
-      w = sums[0] < sums[1] ? 0 : 1;
-      pts = fives ? sums[1 - w] - sums[w] : sums[1 - w];
-      // يبدي الجولة الجاية: الأقل مجموع بالجهة الفايزة
-      var best = 1 << 30;
-      for (var p = 0; p < players; p++) {
-        if (sideOf(p) == w && handSum(p) < best) {
-          best = handSum(p);
-          starter = p;
-        }
-      }
+      // خلّص قطعه: ياخذ مجموع قطع الباقين
+      w = by;
+      pts = total - sums[w];
     } else {
-      kind = 'tie';
+      // تسكّرت: الأقل مجموعاً ياخذ (إذا اثنين بنفس الأقل = تعادل)
+      final low = sums.reduce((a, b) => a < b ? a : b);
+      final lows = [for (var p = 0; p < players; p++) if (sums[p] == low) p];
+      if (lows.length == 1) {
+        w = lows.first;
+        // الكلاسيكي: مجموع الباقين. الخمسات: الفرق عن كل واحد منهم
+        pts = fives ? (total - sums[w]) - sums[w] * (players - 1) : total - sums[w];
+        starter = w;
+      } else {
+        kind = 'tie';
+      }
     }
     if (fives) pts = round5(pts);
     if (w >= 0) {
@@ -451,11 +453,13 @@ class DominoModel extends GameModel {
   }
 
   void _advanceRound() {
-    final best = side[0] >= side[1] ? 0 : 1;
-    if (side[best] >= goal && side[0] != side[1]) {
-      winSide = best;
+    // أعلى واحد وصل الهدف (وما يتعادل ويا غيره بالأعلى)
+    final top = side.reduce((a, b) => a > b ? a : b);
+    final tops = [for (var p = 0; p < players; p++) if (side[p] == top) p];
+    if (top >= goal && tops.length == 1) {
+      winSide = tops.first;
       finished = true;
-      emit('win', {'side': best});
+      emit('win', {'side': winSide});
       return;
     }
     round++;
@@ -508,22 +512,20 @@ class DominoModel extends GameModel {
     out[player] = true;
     emit('left', {'p': player});
     if (finished) return;
-    // بلاعبين: الثاني يفوز. بالأربعة: نلعب عنه تلقائياً، وإذا طلع الفريق كله الثاني يفوز
-    for (final s in [0, 1]) {
-      final left = [for (var p = 0; p < players; p++) if (sideOf(p) == s && !out[p]) p];
-      if (left.isEmpty) {
-        winSide = 1 - s;
-        finished = true;
-        emit('win', {'side': winSide});
-        return;
-      }
+    // يكمل اللعب عنه تلقائياً، وإذا بقى لاعب واحد بس هو يفوز
+    final left = [for (var p = 0; p < players; p++) if (!out[p]) p];
+    if (left.length == 1) {
+      winSide = left.first;
+      finished = true;
+      emit('win', {'side': winSide});
+      return;
     }
     _maybeNext();
   }
 
   @override
   void again() {
-    side = [0, 0];
+    side = List.filled(players, 0);
     round = 0;
     lastBy = -1;
     lastKind = '';

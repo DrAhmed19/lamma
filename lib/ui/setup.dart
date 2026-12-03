@@ -76,6 +76,10 @@ class _SetupState extends State<SetupScreen> {
         o.add(const _Opt('مع كمبيوتر', 'فريقان', [false, false, false, true]));
       } else if (h < g.maxPlayers && g.fits(h + 1)) {
         o.add(_Opt('مع كمبيوتر', '${h + 1} لاعبين', [...List.filled(h, false), true]));
+      } else if (h < g.maxPlayers && g.fits(g.maxPlayers)) {
+        // مثل الدومينو (2 أو 4 بس): نكمّل بكمبيوترات لحد الأكثر
+        final k = g.maxPlayers - h;
+        o.add(_Opt(k == 1 ? 'مع كمبيوتر' : 'مع $k كمبيوتر', '${g.maxPlayers} لاعبين', [...List.filled(h, false), ...List.filled(k, true)]));
       }
     }
     return o;

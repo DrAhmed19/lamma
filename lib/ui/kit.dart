@@ -276,7 +276,8 @@ class _GameScaffoldState extends State<GameScaffold> {
               left: 0,
               top: 0,
               bottom: 0,
-              child: Center(
+              child: Align(
+                alignment: Alignment.centerLeft,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,8 +361,8 @@ class _ExitTabState extends State<ExitTab> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -377,7 +378,10 @@ class _ExitTabState extends State<ExitTab> with TickerProviderStateMixin {
           ),
         ),
         // التلميح يطلع جنبه ويختفي
-        AnimatedBuilder(
+        Positioned(
+          left: ExitTab.width + 18,
+          top: 20,
+          child: AnimatedBuilder(
             animation: _tip,
             builder: (context, child) {
               final v = _tip.value;
@@ -388,9 +392,10 @@ class _ExitTabState extends State<ExitTab> with TickerProviderStateMixin {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(color: L.ink, borderRadius: BorderRadius.circular(14)),
-                child: Text('اضغط مطوّلًا للخروج', style: body(13.5, weight: FontWeight.w800, color: Colors.white)),
+                child: Text('اضغط مطوّلًا للخروج', softWrap: false, style: body(13.5, weight: FontWeight.w800, color: Colors.white)),
               ),
             ),
+          ),
         ),
       ],
     );

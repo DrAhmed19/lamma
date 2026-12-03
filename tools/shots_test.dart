@@ -110,6 +110,16 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
       await shot(t, '2_play_${g.id}');
+      // بأربعة (أنا وثلاث كمبيوترات) إذا اللعبة تسمح
+      if (g.fits(4) && n != 4) {
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+        await t.pumpWidget(app(g.play!(1, [false, true, true, true])));
+        for (var i = 0; i < 80; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        await shot(t, '3_play4_${g.id}');
+      }
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));
     });

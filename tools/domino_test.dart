@@ -114,8 +114,39 @@ void bots() {
   check(strong >= games * 0.7, 'level 4 beats level 0 ($strong/$games)');
 }
 
+/// بأربعة: كل واحد لنفسه (قرار صاحب المشروع 3/12)
+void fourSolo() {
+  final r = math.Random(4);
+  final m = DominoModel(players: 4, crazy: false, seed: 9, level: 0);
+  check(!m.teams && m.side.length == 4, 'four players: 4 separate scores, no teams');
+  // نلعب جولة كاملة بالكمبيوتر
+  for (var k = 0; k < 2000 && m.phase == 'play' && !m.over; k++) {
+    m.advance(0.25);
+    final mv = DominoBot.move(m, m.turn, 2, r);
+    if (mv != null) m.input(m.turn, mv);
+  }
+  check(m.phase == 'round' || m.over, 'four players: round ends');
+  final w = m.lastSide;
+  if (m.lastKind == 'domino') {
+    final others = [for (var p = 0; p < 4; p++) if (p != w) m.lastSums[p]].fold<int>(0, (a, b) => a + b);
+    check(m.side[w] == others && m.side.where((v) => v > 0).length == 1, 'domino: winner alone gets the others\' pips');
+  } else if (m.lastKind == 'block') {
+    check(w >= 0 && m.side.where((v) => v > 0).length == 1, 'block: only the lowest player scores');
+  }
+  final j = DominoModel.restore(jsonDecode(jsonEncode(m.toJson())) as Map<String, dynamic>);
+  check(j.side.length == 4 && j.side.join() == m.side.join(), 'four players save/restore');
+  // واحد طلع: اللعب يكمل، وإذا بقى واحد يفوز
+  final f = DominoModel(players: 4, crazy: false, seed: 3, level: 0);
+  f.forfeit(1);
+  check(!f.over, 'one leaves: game goes on');
+  f.forfeit(2);
+  f.forfeit(3);
+  check(f.over && f.winner == 0 && f.winners.join() == '0', 'last one standing wins alone');
+}
+
 void main() {
   rules();
+  fourSolo();
   bots();
   print(_bad == 0 ? 'كلشي تمام' : '$_bad فشل');
   if (_bad > 0) throw Exception('failed');
