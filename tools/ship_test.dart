@@ -19,7 +19,7 @@ void main() {
     check(all.length == 4, '$n لاعبين: كل الأدوار موزعة ${m.roles}');
   }
   final m = createModel('ship', players: 2, crazy: false, seed: 2, level: 1) as ShipModel;
-  for (var i = 0; i < 45; i++) {
+  for (var i = 0; i < 100; i++) {
     m.advance(1 / 15);
   }
   check(m.phase == 'sail', 'تبدي الرحلة');
