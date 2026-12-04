@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/fit.dart';
 import '../core/fx.dart';
 import '../core/loop.dart';
 import '../core/sfx.dart';
@@ -518,6 +519,17 @@ class _RiverPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // قاعدة الملعب: بالتلفون النهر يملي الشاشة، والأعرض (تابلت/كمبيوتر) عمود بالنص والباقي عشب
+    final f = fitField(size, (size.width / math.max(1, size.height)).clamp(0.42, 0.75).toDouble());
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF2E7D4F));
+    canvas.save();
+    canvas.translate(f.left, f.top);
+    canvas.clipRect(Offset.zero & f.size);
+    _river(canvas, f.size);
+    canvas.restore();
+  }
+
+  void _river(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final shipY = h * 0.80;
     final k = shipY / 6.5; // بكسل لكل وحدة
