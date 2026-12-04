@@ -76,11 +76,17 @@ class QuickResult {
 
 /// بطولة: ألعاب ورا بعض، والنقاط لكل مقعد
 class NetTour {
-  NetTour(this.games, this.idx, this.pts, this.done);
+  NetTour(this.games, this.idx, this.pts, this.done, [this.pairs]);
   final List<String> games;
   final int idx;
   final Map<int, int> pts;
   final bool done;
+
+  /// بطولة العائلة: مقعدين لكل مباراة (لعبة [games] بنفس الرقم)، والباقي يتفرجون
+  final List<List<int>>? pairs;
+  bool get family => pairs != null;
+  List<int>? get current => pairs != null && idx < pairs!.length ? pairs![idx] : null;
+  List<int>? get next => pairs != null && idx + 1 < pairs!.length ? pairs![idx + 1] : null;
 
   /// الترتيب: أكثر نقاط أول
   List<MapEntry<int, int>> get ranking => pts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
@@ -411,6 +417,7 @@ class RoomConn extends ChangeNotifier {
                 (t['idx'] as num).toInt(),
                 {for (final e in (t['pts'] as Map).entries) int.parse('${e.key}'): (e.value as num).toInt()},
                 t['done'] == true,
+                t['pairs'] is List ? [for (final x in t['pairs'] as List) [for (final v in x as List) (v as num).toInt()]] : null,
               )
             : null;
         host = m['host'] as int;
@@ -493,7 +500,7 @@ class RoomConn extends ChangeNotifier {
   void kick(int seat) => _send({'t': 'kick', 'seat': seat});
 
   /// بطولة بهالألعاب (صاحب الغرفة)
-  void startTour(List<String> games) => _send({'t': 'tour', 'games': games});
+  void startTour(List<String> games, {bool family = false}) => _send({'t': 'tour', 'games': games, if (family) 'family': true});
 
   /// تفاعل سريع
   void emo(int i) => _send({'t': 'emo', 'i': i});

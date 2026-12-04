@@ -138,6 +138,35 @@ Future<void> main() async {
   await wait();
   check(c.seat == 2 && d.msgs.any((m) => m['t'] == 'err' && m['m'] == 'full'), 'room size enforced');
 
+  // بطولة العائلة: 3 لاعبين، إكس أو بالدور (كل اثنين مباراة والثالث يتفرج)
+  Future<void> xoWin(Client w, Client l) async {
+    for (final mv in [[w, 0], [l, 3], [w, 1], [l, 4], [w, 2]]) {
+      (mv[0] as Client).send({'t': 'in', 'd': {'m': 'put', 'i': mv[1]}});
+      await wait(60);
+    }
+    await wait();
+  }
+
+  a.send({'t': 'tour', 'games': ['xo'], 'family': true});
+  await wait();
+  final ft = c.room?['tour'];
+  check(ft != null && (ft['pairs'] as List).length == 3 && '${c.room!['seats']}' == '[0, 1]', 'family tour: 3 matches, first pair plays (${c.room?['seats']})');
+  await xoWin(a, b2);
+  check(c.room?['tour']['pts']['0'] == 3 && c.room?['tour']['pts']['2'] == 0, 'family: winner gets 3, watcher listed with 0');
+  c.send({'t': 'again'}); // اللي يتفرج يگدر يبدي المباراة الجاية
+  await wait();
+  check('${c.room!['seats']}' == '[2, 0]' && c.room?['tour']['idx'] == 1, 'family: next pair (${c.room?['seats']})');
+  await xoWin(c, a);
+  a.send({'t': 'again'});
+  await wait();
+  check('${c.room!['seats']}' == '[1, 2]', 'family: third pair');
+  await xoWin(b2, c);
+  final pts = c.room?['tour']['pts'] as Map?;
+  check(pts?['0'] == 3 && pts?['1'] == 3 && pts?['2'] == 3 && c.room?['tour']['done'] == true, 'family: everyone played twice ($pts)');
+  b2.send({'t': 'again'});
+  await wait();
+  check(c.room?['started'] == false, 'family: back to room with the ranking');
+
   // المحيبس: 4 لاعبين أقل شي
   a.send({'t': 'cfg', 'game': 'muhaibes', 'crazy': false});
   a.send({'t': 'start'});

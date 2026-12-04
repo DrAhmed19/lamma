@@ -666,8 +666,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(t.done ? '🏆 انتهت البطولة' : '🏆 البطولة: اللعبة ${t.idx + 1} من ${t.games.length}',
+          Text(
+              t.done
+                  ? '🏆 انتهت البطولة'
+                  : t.family
+                      ? '🏆 بطولة العائلة: المباراة ${t.idx + 1} من ${t.games.length}'
+                      : '🏆 البطولة: اللعبة ${t.idx + 1} من ${t.games.length}',
               style: body(17, weight: FontWeight.w800, color: L.ink)),
+          if (!t.done && t.current != null) ...[
+            const SizedBox(height: 6),
+            _pairLine('الآن', t.current!, t.games[t.idx]),
+            if (t.next != null) _pairLine('بعدها', t.next!, t.games[t.idx + 1]),
+          ],
           if (champion >= 0) ...[
             const SizedBox(height: 4),
             Text('البطل: ${room.avatarOfSeat(champion)} ${room.nameOfSeat(champion)}', style: display(26, color: const Color(0xFFFFD34D))),
@@ -686,8 +696,29 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ],
               ),
             ),
-          if (ranking.isEmpty) Text('الفوز بأي لعبة = 3 نقاط، والتعادل = نقطة للجميع.', style: body(13, color: L.muted)),
+          if (ranking.isEmpty || t.family) Text('الفوز بأي لعبة = 3 نقاط، والتعادل = نقطة للجميع.', style: body(13, color: L.muted)),
           if (t.done && ranking.isNotEmpty) ShareResultButton(data: () => tourCard(room, t)),
+        ],
+      ),
+    );
+  }
+
+  /// سطر مباراة ببطولة العائلة: «الآن: أحمد ضد علي (إكس أو)»
+  Widget _pairLine(String label, List<int> pair, String gameId) {
+    final g = gameById(gameId);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Text('$label: ', style: body(14, weight: FontWeight.w800, color: L.muted)),
+          Avatar(room.avatarOfSeat(pair[0]), size: 20),
+          const SizedBox(width: 4),
+          Flexible(child: Text(room.nameOfSeat(pair[0]), overflow: TextOverflow.ellipsis, style: body(14, weight: FontWeight.w800, color: L.ink))),
+          Text(' ضد ', style: body(14, weight: FontWeight.w700, color: L.muted)),
+          Avatar(room.avatarOfSeat(pair[1]), size: 20),
+          const SizedBox(width: 4),
+          Flexible(child: Text(room.nameOfSeat(pair[1]), overflow: TextOverflow.ellipsis, style: body(14, weight: FontWeight.w800, color: L.ink))),
+          if (g != null) Text(' · ${g.title}', style: body(13, weight: FontWeight.w700, color: L.muted)),
         ],
       ),
     );
@@ -737,7 +768,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _note('توجد مباراة جارية الآن. يمكنك مشاهدتها، وستشارك في الجولة القادمة.', icon: Icons.visibility_rounded),
+            _note(
+              room.tour?.current != null
+                  ? 'بطولة العائلة: يلعب الآن ${room.nameOfSeat(room.tour!.current![0])} ضد ${room.nameOfSeat(room.tour!.current![1])}. شاهد المباراة حتى يأتي دورك.'
+                  : 'توجد مباراة جارية الآن. يمكنك مشاهدتها، وستشارك في الجولة القادمة.',
+              icon: Icons.visibility_rounded,
+            ),
             const SizedBox(height: 12),
             ChunkyButton(label: 'مشاهدة المباراة', icon: Icons.visibility_rounded, filled: false, onTap: _openGame),
           ],
@@ -977,8 +1013,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   /// بطولة: اختيار الألعاب (2 إلى 6)
   Future<void> _pickTour(int on) async {
-    final options = onlineGames.where((g) => g.fits(on)).toList();
-    final picked = <String>{for (final g in options.take(4)) g.id};
+    // بطولة العائلة (3 فما فوق): ألعاب الاثنين، كل اثنين يلعبون بالدور والباقي يتفرجون
+    var family = on >= 3;
+    final hasBots = room.players.any((p) => p.bot);
+    List<GameInfo> optionsFor(bool fam) => onlineGames.where((g) => fam ? g.fits(2) && (!hasBots || botGames.contains(g.id)) : g.fits(on)).toList();
+    var options = optionsFor(family);
+    final picked = <String>{for (final g in options.take(family ? 2 : 4)) g.id};
     final ok = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -986,10 +1026,48 @@ class _LobbyScreenState extends State<LobbyScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => _sheet(
           title: 'بطولة',
-          subtitle: 'اختر الألعاب (من 2 إلى 6). الفوز بلعبة = 3 نقاط، والتعادل = نقطة.',
+          subtitle: family
+              ? 'كل لاعبَين يتنافسان بالدور والباقون يشاهدون، وكل لاعب يلعب مباراتين. اختر لعبة أو أكثر (تتناوب). الفوز = 3 نقاط، والتعادل = نقطة.'
+              : 'اختر الألعاب (من 2 إلى 6). الفوز بلعبة = 3 نقاط، والتعادل = نقطة.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (on >= 3) ...[
+                Row(
+                  children: [
+                    for (final fam in [true, false]) ...[
+                      if (!fam) const SizedBox(width: 8),
+                      Expanded(
+                        child: Pressable(
+                          onTap: () => set(() {
+                            if (family == fam) return;
+                            family = fam;
+                            options = optionsFor(fam);
+                            picked
+                              ..clear()
+                              ..addAll([for (final g in options.take(fam ? 2 : 4)) g.id]);
+                          }),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: family == fam ? const Color(0xFFFF8A1F) : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: family == fam ? Colors.white : L.sky2, width: 2),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(fam ? 'بطولة العائلة' : 'الكل معًا', style: body(15, weight: FontWeight.w900, color: family == fam ? Colors.white : L.ink)),
+                                Text(fam ? 'اثنان اثنان بالدور' : 'كل الألعاب للجميع', style: body(12, weight: FontWeight.w700, color: family == fam ? Colors.white70 : L.muted)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -1025,13 +1103,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
               ),
               const SizedBox(height: 16),
               Opacity(
-                opacity: picked.length >= 2 ? 1 : 0.5,
+                opacity: picked.length >= (family ? 1 : 2) ? 1 : 0.5,
                 child: ChunkyButton(
-                  label: 'ابدأ البطولة (${picked.length} ألعاب)',
+                  label: family ? 'ابدأ البطولة ($on مباريات)' : 'ابدأ البطولة (${picked.length} ألعاب)',
                   icon: Icons.emoji_events_rounded,
                   color: const Color(0xFFFF8A1F),
                   onTap: () {
-                    if (picked.length >= 2) Navigator.pop(ctx, true);
+                    if (picked.length >= (family ? 1 : 2)) Navigator.pop(ctx, true);
                   },
                 ),
               ),
@@ -1040,7 +1118,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ),
       ),
     );
-    if (ok == true) room.startTour([for (final g in options) if (picked.contains(g.id)) g.id]);
+    if (ok == true) room.startTour([for (final g in options) if (picked.contains(g.id)) g.id], family: family);
   }
 
   Widget _sheet({required String title, String? subtitle, required Widget child}) {
@@ -1101,6 +1179,8 @@ String? againLabelOf(Session s) {
   final t = s.room.tour;
   if (t == null) return null;
   if (t.done || t.idx >= t.games.length - 1) return 'عرض نتيجة البطولة';
+  final pair = t.next;
+  if (pair != null) return 'التالي: ${room.nameOfSeat(pair[0])} ضد ${room.nameOfSeat(pair[1])}';
   final next = gameById(t.games[t.idx + 1]);
   return next == null ? 'اللعبة التالية' : 'التالي: ${next.title}';
 }

@@ -97,6 +97,33 @@ Future<void> main(List<String> args) async {
   a.send({'t': 'again'});
   await wait(500);
   await check(() => b.room?['game'] == 'connect4', 'tour moves to next game');
+  a.send({'t': 'lobby'});
+  await wait(500);
+
+  // بطولة العائلة: 3 لاعبين بإكس أو بالدور (والثالث يتفرج)
+  final f3 = Client('third');
+  await f3.connect(base, code);
+  await wait(600);
+  Future<void> xoWin(Client w, Client l) async {
+    for (final mv in [[w, 0], [l, 3], [w, 1], [l, 4], [w, 2]]) {
+      (mv[0] as Client).send({'t': 'in', 'd': {'m': 'put', 'i': mv[1]}});
+      await until(() => ((mv[0] as Client).state?['board'] as List?)?[mv[1] as int] != -1);
+    }
+  }
+
+  a.send({'t': 'tour', 'games': ['xo'], 'family': true});
+  await check(() => (f3.room?['tour']?['pairs'] as List?)?.length == 3 && '${f3.room?['seats']}' == '[0, 1]', 'family tour: first pair plays, third watches');
+  await xoWin(a, b);
+  await check(() => f3.room?['tour']?['pts']?['0'] == 3, 'family: winner gets 3');
+  // ماكو أحد يضغط: المباراة الجاية تبدي وحدها
+  await check(() => '${f3.room?['seats']}' == '[2, 0]' && f3.room?['started'] == true, 'family: next match starts by itself', 16000);
+  await xoWin(f3, a);
+  f3.send({'t': 'again'});
+  await check(() => '${f3.room?['seats']}' == '[1, 2]', 'family: again starts the third match');
+  await xoWin(b, f3);
+  b.send({'t': 'again'});
+  await check(() => f3.room?['started'] == false && f3.room?['tour']?['done'] == true, 'family: back to room with ranking (${f3.room?['tour']?['pts']})');
+  await f3.ws.close();
   await a.ws.close();
   await b.ws.close();
 

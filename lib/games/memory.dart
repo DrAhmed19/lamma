@@ -240,18 +240,20 @@ class _MemoryState extends LoopState<MemoryGame> {
   Widget _grid() {
     final side = m.side;
     return LayoutBuilder(builder: (context, box) {
-      final cell = math.min(box.maxWidth, box.maxHeight) / side;
+      // كروت طولية مثل ورق اللعب حتى تملي الشاشة الطويلة (لحد 1.3 من عرضها)
+      final cell = math.min(box.maxWidth / side, box.maxHeight / side);
+      final ch = math.min(cell * 1.3, box.maxHeight / side);
       final grid = SizedBox(
         width: cell * side,
-        height: cell * side,
+        height: ch * side,
         child: Stack(
           children: [
             for (var i = 0; i < m.cards.length; i++)
               Positioned(
                 left: (i % side) * cell,
-                top: (i ~/ side) * cell,
+                top: (i ~/ side) * ch,
                 width: cell,
-                height: cell,
+                height: ch,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _tap(i),
@@ -322,7 +324,26 @@ class _CardPainter extends CustomPainter {
       canvas.drawRRect(r.shift(Offset(0, edge)), Paint()..color = darken(world, 0.45));
       canvas.drawRRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighten(world, 0.2), world]).createShader(r.outerRect));
       canvas.drawRRect(r.deflate(size.width * 0.1), Paint()..style = PaintingStyle.stroke..strokeWidth = math.max(1, size.width * 0.04)..color = alpha(Colors.white, 0.35));
-      canvas.drawCircle(size.center(Offset.zero), size.width * 0.12, Paint()..color = alpha(Colors.white, 0.4));
+      // نقشة: معيّنات صغيرة ونجمة بالنص
+      final dot = Paint()..color = alpha(Colors.white, 0.14);
+      final step = size.width * 0.22;
+      for (var y = step * 0.9; y < size.height - step * 0.5; y += step) {
+        for (var x = step * 0.9; x < size.width - step * 0.5; x += step) {
+          final c = Offset(x, y);
+          final d = step * 0.16;
+          canvas.drawPath(Path()..moveTo(c.dx, c.dy - d)..lineTo(c.dx + d, c.dy)..lineTo(c.dx, c.dy + d)..lineTo(c.dx - d, c.dy)..close(), dot);
+        }
+      }
+      final c = size.center(Offset.zero);
+      canvas.drawCircle(c, size.width * 0.2, Paint()..color = alpha(Colors.white, 0.92));
+      final star = Path();
+      for (var k = 0; k < 10; k++) {
+        final a = -math.pi / 2 + k * math.pi / 5;
+        final rr = k.isEven ? size.width * 0.13 : size.width * 0.06;
+        final pt = c + Offset(math.cos(a), math.sin(a)) * rr;
+        k == 0 ? star.moveTo(pt.dx, pt.dy) : star.lineTo(pt.dx, pt.dy);
+      }
+      canvas.drawPath(star..close(), Paint()..color = const Color(0xFFFFC83D));
     } else {
       final owner = m.found[i];
       final ring = owner >= 0 ? s._col(owner) : const Color(0xFFFFD34D);

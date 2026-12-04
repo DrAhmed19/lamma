@@ -31,6 +31,7 @@ const HOST_GRACE_DEFAULT = 20 * 1000; // صاحب الغرفة يبقى صاحب
 const LOBBY_DROP_DEFAULT = 3 * 60 * 1000; // بالغرفة: اللي انقطع 3 دقايق ينشال
 const PUBLIC_DROP_MS = 30 * 1000; // بالغرف العامة أسرع
 const END_DELAY_DEFAULT = 4000; // بعد ما تخلص المباراة لأن طلع لاعب
+const FAMILY_NEXT_MS = 12000; // بطولة العائلة: المباراة الجاية تبدي وحدها بعد النتيجة
 const AUTO_START_MS = 12 * 1000; // الغرف العامة: تبدي بعد 12 ثانية من وصول لاعبين
 const BOT_FILL_MS = 20 * 1000; // الغرف العامة: إذا واحد بس انتظر 20 ثانية، يكمّل وياه الكمبيوتر (مكتوب عليه «الكمبيوتر»)
 const FULL_START_MS = 5 * 1000; // الغرف العامة: إذا اكتملت، عدّ تنازلي 5 ثواني (يشوفون الخصم ويگدرون يطلعون)
@@ -52,6 +53,15 @@ const QUICK_MAX = { domino: 2, soccer: 2 };
 const quickMax = (g) => QUICK_MAX[g] ?? GAME_MAX[g];
 const gameFits = (g, n) =>
   (GAME_MAX[g] ?? 0) >= n && (GAME_MIN[g] ?? 2) <= n && (!GAME_COUNTS[g] || GAME_COUNTS[g].includes(n));
+
+/// بطولة العائلة: كل واحد يلعب ويا اللي جنبه بالدائرة (n مباراة، كل لاعب مباراتين ضد خصمين مختلفين).
+/// الزوجية أول ثم الفردية حتى نفس اللاعب ما يلعب مباراتين ورا بعض قدر الإمكان. (نفسها بـ lan_room.dart)
+const familyPairs = (seats) => {
+  const n = seats.length;
+  const pairs = [];
+  for (const start of [0, 1]) for (let i = start; i < n; i += 2) pairs.push([seats[i], seats[(i + 1) % n]]);
+  return pairs;
+};
 
 /// أسباب الإبلاغ
 const REPORT_REASONS = { name: "اسم غير مناسب", abuse: "سلوك مسيء", cheat: "غش", other: "أسباب أخرى" };
@@ -675,7 +685,10 @@ export class Room {
     if (!meta.started || !(await this.ensureGame(meta))) return this.stopLoop();
     const on = this.online();
     // لازم شخص حقيقي واحد على الأقل (الكمبيوتر ما يلعب وحده)
-    const anyone = meta.seats.some((s) => on.has(s) && !meta.out.includes(s) && !this.isBot(meta, s));
+    // بطولة العائلة: يكفي واحد حقيقي بالغرفة يتفرج (حتى كمبيوتر ضد كمبيوتر يكمل)
+    const anyone = meta.tour?.pairs
+      ? [...on].some((s) => meta.players[s] && !this.isBot(meta, s))
+      : meta.seats.some((s) => on.has(s) && !meta.out.includes(s) && !this.isBot(meta, s));
     if (anyone && !meta.endAt) this.startLoop();
     else this.stopLoop();
   }
@@ -689,6 +702,8 @@ export class Room {
         (async () => {
           const meta = await this.meta();
           if (meta && this.scoreTour(meta)) {
+            // بطولة العائلة: المباراة الجاية تبدي وحدها (أو ينضغط «التالي» قبلها)
+            if (meta.tour.pairs && meta.started && !meta.endAt) meta.endAt = Date.now() + FAMILY_NEXT_MS;
             await this.saveMeta(meta);
             this.broadcast(this.roomState(meta));
           }
@@ -713,6 +728,40 @@ export class Room {
     t.scored = meta.round;
     if (t.idx >= t.games.length - 1) t.done = true;
     return true;
+  }
+
+  /// بطولة العائلة: المباراة الجاية اللي لاعبيها بعدهم بالغرفة (اللي طلع يخسر وخصمه ياخذ 3)
+  familyNext(meta) {
+    const t = meta.tour;
+    while (t.idx < t.games.length) {
+      const pair = t.pairs[t.idx];
+      const here = pair.filter((s) => meta.players[s]);
+      if (here.length === 2) {
+        meta.game = t.games[t.idx];
+        return pair;
+      }
+      for (const s of here) t.pts[s] = (t.pts[s] ?? 0) + 3;
+      t.idx += 1;
+    }
+    t.idx = t.games.length - 1;
+    t.done = true;
+    return null;
+  }
+
+  /// بطولة العائلة: نروح للمباراة الجاية، أو نرجع للغرفة ويا الترتيب إذا خلصت
+  async familyAdvance(meta) {
+    const t = meta.tour;
+    this.scoreTour(meta);
+    if (!t.done) {
+      t.idx += 1;
+      const pair = this.familyNext(meta);
+      if (pair) {
+        this.newMatch(meta, pair);
+        await this.afterChange(meta);
+        return;
+      }
+    }
+    await this.endMatch(meta);
   }
 
   /// يبدي مباراة جديدة بهالمقاعد
@@ -764,7 +813,7 @@ export class Room {
     // الغرف العامة: اللي طلع خسر (forfeit) والباقي يشوف النتيجة ويختار: خصم جديد أو الرئيسية
     if (meta.public) return;
     const left = meta.seats.filter((s) => !meta.out.includes(s) && meta.players[s]);
-    if (left.length < 2 || !left.some((s) => !this.isBot(meta, s))) {
+    if (left.length < 2 || (!meta.tour?.pairs && !left.some((s) => !this.isBot(meta, s)))) {
       meta.endAt = Date.now() + this.endDelayMs;
       this.stopLoop();
     }
@@ -915,14 +964,24 @@ export class Room {
 
       case "tour": {
         // بطولة: قائمة ألعاب تنلعب ورا بعض
+        // family: بطولة العائلة (3-8 يلعبون ألعاب الاثنين بالدور، كل واحد مباراتين)
         if (!isHost || meta.started || !Array.isArray(msg.games)) return;
         const seats = [...this.online()].filter((s) => meta.players[s]).sort((a, b) => a - b);
         if (seats.length < 2) return this.send(ws, { t: "err", m: "few" });
+        const family = msg.family === true && seats.length >= 3;
         const games = msg.games
-          .filter((g) => typeof g === "string" && gameFits(g, seats.length) && globalThis.lamma.supports(g))
+          .filter((g) => typeof g === "string" && gameFits(g, family ? 2 : seats.length) && globalThis.lamma.supports(g))
           .filter((g) => !seats.some((st) => this.isBot(meta, st)) || globalThis.lamma.bots(g))
           .slice(0, 6);
-        if (games.length < 2) return this.send(ws, { t: "err", m: "tour" });
+        if (games.length < (family ? 1 : 2)) return this.send(ws, { t: "err", m: "tour" });
+        if (family) {
+          const pairs = familyPairs(seats);
+          meta.tour = { games: pairs.map((_, k) => games[k % games.length]), idx: 0, pts: Object.fromEntries(seats.map((s) => [s, 0])), scored: -1, done: false, pairs };
+          meta.crazy = false;
+          this.newMatch(meta, this.familyNext(meta));
+          await this.afterChange(meta);
+          return;
+        }
         meta.tour = { games, idx: 0, pts: {}, scored: -1, done: false };
         meta.game = games[0];
         meta.crazy = false;
@@ -944,9 +1003,16 @@ export class Room {
       }
 
       case "again": {
-        if (!meta.started || meta.endAt || !playing) return;
+        // بطولة العائلة: أي واحد بالغرفة (حتى اللي يتفرج) يگدر يبدي المباراة الجاية بعد النتيجة
+        const fam = !!meta.tour?.pairs;
+        if (!meta.started || (!playing && !fam) || (meta.endAt && !fam)) return;
         const g = await this.ensureGame(meta);
         if (!g || !g.over()) return;
+        if (fam) {
+          meta.endAt = 0;
+          await this.familyAdvance(meta);
+          return;
+        }
         this.scoreTour(meta);
         const t = meta.tour;
         // بطولة خلصت: الكل يرجع للغرفة ويشوفون الترتيب
@@ -1167,7 +1233,9 @@ export class Room {
       }
     }
     if (meta.endAt && now >= meta.endAt) {
-      await this.endMatch(meta);
+      meta.endAt = 0;
+      if (meta.tour?.pairs && meta.started) await this.familyAdvance(meta);
+      else await this.endMatch(meta);
     }
     this.fixHost(meta);
     if (!meta.started) {

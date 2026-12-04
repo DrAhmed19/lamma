@@ -43,6 +43,16 @@ bool gameFits(String g, int n) =>
     (gameMax[g] ?? 0) >= n && (gameMin[g] ?? 2) <= n && (gameCounts[g]?.contains(n) ?? true);
 const _emojis = 12;
 
+/// بطولة العائلة: كل واحد يلعب ويا اللي جنبه بالدائرة (n مباراة، كل لاعب مباراتين ضد خصمين مختلفين).
+/// الزوجية أول ثم الفردية. (نفسها بـ server/src/index.js)
+List<List<int>> familyPairs(List<int> seats) {
+  final n = seats.length;
+  return [
+    for (final start in [0, 1])
+      for (var i = start; i < n; i += 2) [seats[i], seats[(i + 1) % n]],
+  ];
+}
+
 class LanRoom {
   LanRoom(this.code) {
     _house = Timer.periodic(const Duration(milliseconds: 500), (_) => _alarm());
@@ -57,6 +67,9 @@ class LanRoom {
   static const hostGraceMs = 20 * 1000;
   static const lobbyDropMs = 3 * 60 * 1000;
   static const endDelayMs = 4000;
+
+  /// بطولة العائلة: المباراة الجاية تبدي وحدها بعد النتيجة
+  static const familyNextMs = 12000;
 
   int host = -1;
   String? game;
@@ -274,7 +287,10 @@ class LanRoom {
     if (!started || g == null) return _stopLoop();
     final on = _online();
     // لازم شخص حقيقي واحد على الأقل (الكمبيوتر ما يلعب وحده)
-    final anyone = seats.any((s) => on.contains(s) && !out.contains(s) && !_isBot(s));
+    // بطولة العائلة: يكفي واحد حقيقي بالغرفة يتفرج (حتى كمبيوتر ضد كمبيوتر يكمل)
+    final anyone = _family
+        ? on.any((s) => players.containsKey(s) && !_isBot(s))
+        : seats.any((s) => on.contains(s) && !out.contains(s) && !_isBot(s));
     if (anyone && endAt == 0) {
       _startLoop();
     } else {
@@ -286,7 +302,14 @@ class LanRoom {
     final over = g?.over ?? false;
     if (over && !_overSeen) {
       _overSeen = true;
-      if (_scoreTour()) _sendRoom();
+      if (_scoreTour()) {
+        // بطولة العائلة: المباراة الجاية تبدي وحدها (أو ينضغط «التالي» قبلها)
+        if (_family && started && endAt == 0) {
+          endAt = _now + familyNextMs;
+          _stopLoop();
+        }
+        _sendRoom();
+      }
     } else if (!over) {
       _overSeen = false;
     }
@@ -311,6 +334,48 @@ class LanRoom {
     t['scored'] = round;
     if ((t['idx'] as int) >= (t['games'] as List).length - 1) t['done'] = true;
     return true;
+  }
+
+  /// بطولة العائلة شغالة؟ (أزواج يلعبون بالدور)
+  bool get _family => tour?['pairs'] != null;
+
+  /// المباراة الجاية اللي لاعبيها بعدهم بالغرفة (اللي طلع يخسر وخصمه ياخذ 3)
+  List<int>? _familyNext() {
+    final t = tour!;
+    final games = t['games'] as List;
+    final pairs = t['pairs'] as List;
+    final pts = t['pts'] as Map<int, int>;
+    while ((t['idx'] as int) < games.length) {
+      final pair = [for (final x in pairs[t['idx'] as int] as List) x as int];
+      final here = pair.where(players.containsKey).toList();
+      if (here.length == 2) {
+        game = games[t['idx'] as int] as String;
+        return pair;
+      }
+      for (final x in here) {
+        pts[x] = (pts[x] ?? 0) + 3;
+      }
+      t['idx'] = (t['idx'] as int) + 1;
+    }
+    t['idx'] = games.length - 1;
+    t['done'] = true;
+    return null;
+  }
+
+  /// نروح للمباراة الجاية، أو نرجع للغرفة ويا الترتيب إذا خلصت
+  void _familyAdvance() {
+    final t = tour!;
+    _scoreTour();
+    if (t['done'] != true) {
+      t['idx'] = (t['idx'] as int) + 1;
+      final pair = _familyNext();
+      if (pair != null) {
+        _newMatch(pair);
+        _afterChange();
+        return;
+      }
+    }
+    _endMatch();
   }
 
   void _newMatch(List<int> s) {
@@ -350,7 +415,7 @@ class LanRoom {
   void _checkMatch() {
     if (!started || endAt != 0) return;
     final left = seats.where((s) => !out.contains(s) && players.containsKey(s));
-    if (left.length < 2 || !left.any((s) => !_isBot(s))) {
+    if (left.length < 2 || (tour?['pairs'] == null && !left.any((s) => !_isBot(s)))) {
       endAt = _now + endDelayMs;
       _stopLoop();
     }
@@ -467,14 +532,31 @@ class LanRoom {
 
       case 'tour':
         final list = msg['games'];
+        // family: بطولة العائلة (3-8 يلعبون ألعاب الاثنين بالدور، كل واحد مباراتين)
         if (!isHost || started || list is! List) return;
         final s = _onlineSeats();
         if (s.length < 2) return _send(peer, {'t': 'err', 'm': 'few'});
+        final family = msg['family'] == true && s.length >= 3;
         final games = [
           for (final x in list)
-            if (x is String && gameFits(x, s.length) && onlineGames.contains(x) && (!s.any(_isBot) || botGames.contains(x))) x
+            if (x is String && gameFits(x, family ? 2 : s.length) && onlineGames.contains(x) && (!s.any(_isBot) || botGames.contains(x))) x
         ].take(6).toList();
-        if (games.length < 2) return _send(peer, {'t': 'err', 'm': 'tour'});
+        if (games.length < (family ? 1 : 2)) return _send(peer, {'t': 'err', 'm': 'tour'});
+        if (family) {
+          final pairs = familyPairs(s);
+          tour = {
+            'games': [for (var k = 0; k < pairs.length; k++) games[k % games.length]],
+            'idx': 0,
+            'pts': <int, int>{for (final x in s) x: 0},
+            'scored': -1,
+            'done': false,
+            'pairs': pairs,
+          };
+          crazy = false;
+          _newMatch(_familyNext()!);
+          _afterChange();
+          return;
+        }
         tour = {'games': games, 'idx': 0, 'pts': <int, int>{}, 'scored': -1, 'done': false};
         game = games.first;
         crazy = false;
@@ -491,7 +573,14 @@ class LanRoom {
         }
 
       case 'again':
-        if (!started || endAt != 0 || !playing || g == null || !g!.over) return;
+        // بطولة العائلة: أي واحد بالغرفة (حتى اللي يتفرج) يگدر يبدي المباراة الجاية بعد النتيجة
+        final fam = _family;
+        if (!started || (!playing && !fam) || (endAt != 0 && !fam) || g == null || !g!.over) return;
+        if (fam) {
+          endAt = 0;
+          _familyAdvance();
+          return;
+        }
         _scoreTour();
         final t = tour;
         if (t != null && t['done'] == true) {
@@ -637,7 +726,12 @@ class LanRoom {
       }
     }
     if (endAt != 0 && now >= endAt) {
-      _endMatch();
+      endAt = 0;
+      if (tour?['pairs'] != null && started) {
+        _familyAdvance();
+      } else {
+        _endMatch();
+      }
       changed = true;
     }
     if (_fixHost()) changed = true;

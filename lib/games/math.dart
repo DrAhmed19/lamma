@@ -207,8 +207,17 @@ class _MathState extends LoopState<MathGame> {
                   if (m.isFrozen(p)) const Padding(padding: EdgeInsets.only(left: 3), child: Icon(Icons.ac_unit_rounded, size: 15, color: Color(0xFF0284C7))),
                   Text(seatLabel(session, p), style: body(13, weight: FontWeight.w800, color: L.ink)),
                   const SizedBox(width: 6),
-                  Text('${m.score[p]}', style: display(19, color: _col(p))),
-                  Text('/${MathModel.target}', style: body(11, color: L.muted)),
+                  // الرقم والهدف من اليسار لليمين حتى ما يطلع «10/0»
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${m.score[p]}', style: display(19, color: _col(p))),
+                        Text('/${MathModel.target}', style: body(11, color: L.muted)),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),

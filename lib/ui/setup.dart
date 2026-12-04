@@ -373,8 +373,11 @@ class _SetupState extends State<SetupScreen> {
           decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
           child: Icon(i, size: 15, color: Colors.white),
         );
-    final hs = [for (var i = 0; i < b.length; i++) if (!b[i]) dot(C.players[i], Icons.person_rounded)];
-    final bs = [for (var i = 0; i < b.length; i++) if (b[i]) dot(const Color(0xFF8FA0BD), Icons.smart_toy_rounded)];
+    var hs = [for (var i = 0; i < b.length; i++) if (!b[i]) dot(C.players[i], Icons.person_rounded)];
+    var bs = [for (var i = 0; i < b.length; i++) if (b[i]) dot(const Color(0xFF8FA0BD), Icons.smart_toy_rounded)];
+    // كمبيوترات كثيرة (ألعاب الثمانية): وحدة و«×7» حتى ما تطلع برا بالتلفون الصغير
+    if (hs.length > 4) hs = [...hs.take(3), Text('+${hs.length - 3}', style: display(15, color: L.muted))];
+    if (bs.length > 3) bs = [bs.first, Text('×${bs.length}', style: display(15, color: L.muted))];
     return Row(mainAxisSize: MainAxisSize.min, children: [
       ...hs,
       if (bs.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Text('+', style: display(16, color: L.muted))),
