@@ -46,6 +46,9 @@ const cases = [
   ('pigeon', 2, false),
   ('pigeon', 4, true),
   ('hockey', 2, false),
+  ('ship', 2, false),
+  ('ship', 4, true),
+  ('ship-bot', 3, false),
   ('math', 2, false),
   ('math', 8, true),
   ('memory', 2, false),
@@ -122,6 +125,8 @@ class Bot {
       case 'domino':
         final hand = (s['hands'] as List)[p] as List;
         d = hand.isEmpty || r.nextInt(4) == 0 ? {'a': 'draw'} : {'a': 'play', 't': hand[r.nextInt(hand.length)], 's': r.nextBool() ? 'l' : 'r'};
+      case 'ship':
+        d = {'a': ['steer', 'row', 'row', 'fix', 'warn'][r.nextInt(5)], 'd': r.nextInt(3) - 1, 'i': 0};
       case 'math':
         d = {'m': 'ans', 'a': r.nextInt(4)};
       case 'memory':

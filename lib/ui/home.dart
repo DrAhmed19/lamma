@@ -343,7 +343,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 }
 
 /// الألعاب الجديدة (شريط «جديد» على أيقونتها بالرئيسية)
-const kNewGames = {'hazura', 'draw', 'soccer', 'memory', 'math'};
+const kNewGames = {'hazura', 'draw', 'soccer', 'memory', 'math', 'ship'};
 
 /// بطاقة لعبة كبيرة بلون اللعبة: الصورة تملي البطاقة، والاسم وعدد اللاعبين بشريط تحت.
 /// الحركة: تنطّ مرة وحدة من تظهر (بالتدريج)، وتنضغط من تلمسها. بدون حركة دائمة (تتعب العين).

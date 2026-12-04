@@ -51,6 +51,8 @@ Map<String, dynamic> randomInput(String id, GameModel m, math.Random r, int p) {
       return {'a': 'play', 't': hand[r.nextInt(hand.length)], 's': r.nextBool() ? 'l' : 'r'};
     case 'whois':
       return {'a': 'vote', 't': r.nextInt(m.players)};
+    case 'ship':
+      return {'a': ['steer', 'row', 'fix', 'warn'][r.nextInt(4)], 'd': r.nextInt(5) - 2, 'i': r.nextInt(6) - 1};
     case 'math':
       return {'m': 'ans', 'a': r.nextInt(6) - 1};
     case 'memory':

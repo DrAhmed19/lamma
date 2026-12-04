@@ -8,6 +8,7 @@ import 'draw.dart';
 import 'hazura.dart';
 import 'hockey.dart';
 import 'math.dart';
+import 'ship.dart';
 import 'memory.dart';
 import 'muhaibes.dart';
 import 'pigeon.dart';
@@ -239,6 +240,26 @@ final games = <GameInfo>[
     online: (room) => SpyGame(room: room),
     local: false,
     quick: false,
+  ),
+  GameInfo(
+    id: 'ship',
+    title: 'سفينة الكنز',
+    tagline: 'طاقم واحد وكنز واحد',
+    howTo: 'لعبة تعاونية: كلكم على سفينة واحدة ولكل واحد دور. الدفة توجّه، والمجاديف تسرّع، '
+        'والمراقب وحده يرى الصخور البعيدة خلف الضباب فينبّه الباقين، والإصلاح يسدّ الثقوب قبل أن تغرق السفينة. '
+        'اعبروا 5 مراحل لتصلوا إلى الكنز، وتكلموا مع بعض!',
+    levels: const [
+      'صخور قليلة والماء يدخل ببطء.',
+      'صخور أكثر وثقوب أخطر.',
+      'نهر مزدحم بالصخور وتيار يسحب السفينة يمينًا ويسارًا.',
+    ],
+    minPlayers: 2,
+    maxPlayers: 4,
+    colors: const [Color(0xFF1E88C8), Color(0xFF0B3D63)],
+    icon: ShipIcon.new,
+    local: false,
+    quick: false,
+    online: (room) => ShipGame(room: room),
   ),
   GameInfo(
     id: 'math',

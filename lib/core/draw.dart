@@ -165,6 +165,7 @@ const kWorld = {
   'soccer': Color(0xFF3BAA4E),
   'memory': Color(0xFF6C5CE7),
   'math': Color(0xFF0EA5E9),
+  'ship': Color(0xFF1E88C8),
   // هذني يرسمون عالمهم بنفسهم (سما الحمامة وطاولة الدومينو)، واللون للأجزاء المشتركة
   'pigeon': Color(0xFF3FA9E0),
   'domino': Color(0xFF2E9D63),

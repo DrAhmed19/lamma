@@ -562,7 +562,13 @@ class ResultOverlay extends StatelessWidget {
     this.footer,
     this.names,
     this.session,
+    this.title,
+    this.titleColor,
   });
+
+  /// عنوان خاص بدل «فاز فلان!» (الألعاب التعاونية: «وصلتم إلى الكنز!»)
+  final String? title;
+  final Color? titleColor;
 
   /// جلسة اللعبة: لزر "شارك النتيجة" (اسم اللعبة، الصور الرمزية، الإحصائية، البطولة)
   final Session? session;
@@ -607,8 +613,8 @@ class ResultOverlay extends StatelessWidget {
   final bool dual;
   final String? subtitle;
 
-  String get _title => winner < 0 ? 'تعادل!' : 'فاز ${names != null && winner < names!.length ? names![winner] : C.playerNames[_seat(winner)]}!';
-  Color get _color => winner < 0 ? L.ink : C.players[_seat(winner)];
+  String get _title => title ?? (winner < 0 ? 'تعادل!' : 'فاز ${names != null && winner < names!.length ? names![winner] : C.playerNames[_seat(winner)]}!');
+  Color get _color => titleColor ?? (winner < 0 ? L.ink : C.players[_seat(winner)]);
 
   Widget _banner({bool card = true}) {
     final col = winner < 0 && !card ? Colors.white : _color;
