@@ -275,6 +275,16 @@ class SkinPreview extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = size.shortestSide / 2 * 0.9;
     final c = size.center(Offset.zero);
+    if (game == 'xo') {
+      // حلقة O مجسمة
+      final ring = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * 0.36;
+      canvas.drawCircle(c.translate(0, r * 0.1), r * 0.78, ring..color = darken(col, 0.3));
+      canvas.drawCircle(c, r * 0.78, ring..color = col);
+      paintEmblem(canvas, c, r * 0.48, emblem, col);
+      return;
+    }
     canvas.drawCircle(c.translate(0, r * 0.14), r, Paint()..color = darken(col, 0.35));
     canvas.drawCircle(c, r, Paint()..shader = RadialGradient(center: const Alignment(-0.3, -0.4), colors: [lighten(col, 0.25), col]).createShader(Rect.fromCircle(center: c, radius: r)));
     switch (game) {

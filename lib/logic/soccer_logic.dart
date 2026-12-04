@@ -68,6 +68,9 @@ class SoccerModel extends GameModel {
 
   final int level;
   double get gw => const [0.24, 0.21, 0.22][level];
+
+  /// قطع الزوايا (مسافة على كل ضلع من الزاوية)
+  static const corner = 0.13;
   bool get timed => level >= 1;
   bool get keepers => level == 2;
 
@@ -299,6 +302,22 @@ class SoccerModel extends GameModel {
         final nx = d > 0.0001 ? dx / d : 0.0, ny = d > 0.0001 ? dy / d : 1.0;
         px[p] = cx(bx + nx * minD);
         py[p] = cy(by + ny * minD);
+      }
+    }
+    // الزوايا مقطوعة بزاوية 45 (مثل طاولات الكرة) حتى الكرة ما تستقر بالزاوية وينحصر وياها اللاعب
+    for (final sx in const [1.0, -1.0]) {
+      for (final sy in const [1.0, -1.0]) {
+        final ux = sx > 0 ? bx : 1 - bx, uy = sy > 0 ? by : h - by;
+        final over = corner + rb * math.sqrt2 - (ux + uy);
+        if (over <= 0) continue;
+        bx += sx * over / 2;
+        by += sy * over / 2;
+        final vn = (bvx * sx + bvy * sy) / math.sqrt2;
+        if (vn < 0) {
+          bvx -= 1.7 * vn * sx / math.sqrt2;
+          bvy -= 1.7 * vn * sy / math.sqrt2;
+          _wall();
+        }
       }
     }
     // الكرة محصورة بالحائط أو الزاوية 1.5 ثانية (ما تتحرك من مكانها): ترجع شوية صوب النص

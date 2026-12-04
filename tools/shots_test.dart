@@ -115,6 +115,9 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       if (g.play == null) return;
+      // شكل من المتجر حتى نشوفه باللقطة
+      Profile.I.owned.add('${g.id}:2');
+      Profile.I.skin[g.id] = 2;
       await t.pumpWidget(app(SetupScreen(game: g)));
       for (var i = 0; i < 6; i++) {
         await t.pump(const Duration(milliseconds: 100));

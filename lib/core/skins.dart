@@ -18,6 +18,12 @@ const kSkinPrices = [0, 60, 120, 200];
 
 /// الألعاب اللي بيها أشكال (بالترتيب اللي يطلع بالمتجر)
 const kSkins = <String, List<Skin>>{
+  'xo': [
+    Skin('الكلاسيكي', Emblem.none, 0),
+    Skin('القلب', Emblem.heart, 60),
+    Skin('النجمة', Emblem.star, 120),
+    Skin('التاج', Emblem.crown, 200),
+  ],
   'hockey': [
     Skin('الكلاسيكي', Emblem.none, 0),
     Skin('النجمة', Emblem.star, 60),

@@ -370,6 +370,14 @@ class _SoccerPainter extends CustomPainter {
       }
       canvas.drawRect(net, Paint()..style = PaintingStyle.stroke..strokeWidth = math.max(3, w * 0.014)..color = Colors.white);
     }
+    // الزوايا المقطوعة (نفس SoccerModel.corner): مثلثات بلون السياج وخط أبيض
+    final cw = SoccerModel.corner * w;
+    for (final c in [f.topLeft, f.topRight, f.bottomLeft, f.bottomRight]) {
+      final sx = c.dx == f.left ? 1.0 : -1.0, sy = c.dy == f.top ? 1.0 : -1.0;
+      final a1 = c.translate(sx * cw, 0), a2 = c.translate(0, sy * cw);
+      canvas.drawPath(Path()..moveTo(c.dx, c.dy)..lineTo(a1.dx, a1.dy)..lineTo(a2.dx, a2.dy)..close(), Paint()..color = darken(world, 0.25));
+      canvas.drawLine(a1, a2, line);
+    }
     return rec.endRecording();
   }
 

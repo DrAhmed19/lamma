@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/draw.dart';
 import '../core/fx.dart';
 import '../core/loop.dart';
+import '../core/skins.dart';
 import '../core/sfx.dart';
 import '../logic/xo_logic.dart';
 import '../net/room.dart';
@@ -32,6 +33,9 @@ class _XoState extends LoopState<XoGame> {
       ? OnlineSession<XoModel>(widget.room!)
       : LocalSession(XoModel(players: 2, crazy: false, seed: DateTime.now().microsecondsSinceEpoch, level: widget.level),
           bots: widget.bots, level: widget.level);
+
+  /// شكل قطع كل لاعب (متجر الأشكال)
+  List<Emblem> get emblems => [emblemOf(session, 0, 'xo'), emblemOf(session, 1, 'xo')];
 
   XoModel get m => session.model;
   @override
@@ -405,6 +409,8 @@ class _XoPainter extends CustomPainter {
     stroke(Offset(0, depth), alpha(darken(base, 0.3), a), sw);
     stroke(Offset.zero, alpha(base, a), sw);
     stroke(Offset(-sw * 0.12, -sw * 0.18), alpha(lighten(base, 0.35), a * 0.9), sw * 0.32);
+    // الشكل المختار (متجر الأشكال): بنص الـO وعلى تقاطع الـX، بعد ما تكمل الحركة
+    if (t >= 1 && a > 0.5 && v >= 0 && v < 2) paintEmblem(canvas, c, r * 0.42, s.emblems[v], base);
   }
 
   void _winLine(Canvas canvas, Offset a, Offset z, double cs) {
