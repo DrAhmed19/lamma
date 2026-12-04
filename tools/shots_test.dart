@@ -14,6 +14,7 @@ import 'package:lamma/core/sfx.dart';
 import 'package:lamma/games/registry.dart';
 import 'package:lamma/ui/home.dart';
 import 'package:lamma/ui/setup.dart';
+import 'package:lamma/ui/shop.dart';
 import 'package:lamma/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -91,6 +92,21 @@ void main() {
     await shot(t, '02_game_sheet');
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('المتجر', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Profile.I.coins = 140;
+    Profile.I.owned.add('hockey:1');
+    Profile.I.skin['hockey'] = 1;
+    await t.pumpWidget(app(const ShopScreen()));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await shot(t, '03_shop');
+    await t.pumpWidget(const SizedBox());
   });
 
   for (final g in games) {

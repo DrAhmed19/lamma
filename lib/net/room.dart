@@ -8,6 +8,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../core/perf.dart';
 import '../core/profile.dart';
+import '../core/skins.dart';
 import '../logic/game_model.dart';
 import '../logic/models.dart';
 
@@ -27,7 +28,10 @@ const kWebUrl = String.fromEnvironment('WEB', defaultValue: 'https://lamma-dk0.p
 String playerName = '';
 
 class NetPlayer {
-  const NetPlayer(this.seat, this.name, this.on, [this.avatar = '', this.pid = '', this.bot = false]);
+  const NetPlayer(this.seat, this.name, this.on, [this.avatar = '', this.pid = '', this.bot = false, this.skins = const {}]);
+
+  /// الأشكال المختارة {لعبة: رقم} (lib/core/skins.dart)
+  final Map<String, int> skins;
   final int seat;
 
   /// كمبيوتر (يلعبه السيرفر)
@@ -327,7 +331,7 @@ class RoomConn extends ChangeNotifier {
         _attempt = 0;
         _lastRx = DateTime.now();
         // avoid = اللي حاظرهم (السيرفر يستعمله بالغرف العامة بس)
-        _send({'t': 'join', 'name': name, 'token': _token, 'avatar': Profile.I.avatar, 'avoid': Profile.I.blocked.keys.toList()});
+        _send({'t': 'join', 'name': name, 'token': _token, 'avatar': Profile.I.avatar, 'avoid': Profile.I.blocked.keys.toList(), 'skins': Profile.I.skinsForRoom});
       }).catchError((e) {
         netDebug = 'ws: ${e.toString().split('\n').first}';
         _onDrop(ch);
@@ -432,7 +436,8 @@ class RoomConn extends ChangeNotifier {
         ending = m['ending'] == true;
         players = [
           for (final p in m['players'] as List)
-            NetPlayer(p['seat'] as int, p['name'] as String, p['on'] == true, p['avatar'] as String? ?? '', p['pid'] as String? ?? '', p['bot'] == true),
+            NetPlayer(p['seat'] as int, p['name'] as String, p['on'] == true, p['avatar'] as String? ?? '', p['pid'] as String? ?? '', p['bot'] == true,
+                p['skins'] is Map ? {for (final e in (p['skins'] as Map).entries) '${e.key}': (e.value as num).toInt()} : const {}),
         ];
         if (!started && wasStarted) state = null;
       case 'state':
@@ -489,6 +494,15 @@ class RoomConn extends ChangeNotifier {
 
   /// المقعد كمبيوتر؟ (وباللعبة: اللاعب رقم [player])
   bool seatBot(int seat) => players.any((p) => p.seat == seat && p.bot);
+
+  /// شكل اللاعب [p] (رقمه باللعبة) بلعبة [game]: 0 = الكلاسيكي
+  int skinOf(int p, String game) {
+    if (p < 0 || p >= seats.length) return 0;
+    for (final pl in players) {
+      if (pl.seat == seats[p]) return validSkin(game, pl.skins[game] ?? 0);
+    }
+    return 0;
+  }
   bool isBot(int player) => player >= 0 && player < seats.length && seatBot(seats[player]);
   void start() => _send({'t': 'start'});
 

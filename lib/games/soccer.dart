@@ -7,6 +7,7 @@ import '../core/draw.dart';
 import '../core/fit.dart';
 import '../core/fx.dart';
 import '../core/loop.dart';
+import '../core/skins.dart';
 import '../core/sfx.dart';
 import '../logic/soccer_logic.dart';
 import '../net/room.dart';
@@ -372,11 +373,12 @@ class _SoccerPainter extends CustomPainter {
     return rec.endRecording();
   }
 
-  void _disc(Canvas canvas, Offset c, double r, Color col, {Color? ring}) {
+  void _disc(Canvas canvas, Offset c, double r, Color col, {Color? ring, Emblem emblem = Emblem.none}) {
     canvas.drawOval(Rect.fromCenter(center: c.translate(0, r * 0.35), width: r * 2.1, height: r * 1.4), Paint()..color = alpha(Colors.black, 0.25));
     canvas.drawCircle(c, r, Paint()..color = ring ?? darken(col, 0.3));
     canvas.drawCircle(c, r * 0.82, Paint()..shader = RadialGradient(center: const Alignment(-0.3, -0.4), colors: [lighten(col, 0.25), col]).createShader(Rect.fromCircle(center: c, radius: r)));
     canvas.drawCircle(c, r * 0.42, Paint()..style = PaintingStyle.stroke..strokeWidth = r * 0.1..color = alpha(Colors.white, 0.7));
+    paintEmblem(canvas, c, r * 0.6, emblem, col);
   }
 
   @override
@@ -403,7 +405,7 @@ class _SoccerPainter extends CustomPainter {
     // اللاعبين
     for (var p = 0; p < m.players; p++) {
       if (m.out[p]) continue;
-      _disc(canvas, s.playerPos(p), SoccerModel.rp * w, s.colorOf(p), ring: s.teamColor(SoccerModel.teamOf(p)));
+      _disc(canvas, s.playerPos(p), SoccerModel.rp * w, s.colorOf(p), ring: s.teamColor(SoccerModel.teamOf(p)), emblem: emblemOf(s.session, p, 'soccer'));
     }
     // الكرة
     final b = s.ballPos();

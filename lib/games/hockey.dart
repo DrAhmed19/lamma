@@ -7,6 +7,7 @@ import '../core/draw.dart';
 import '../core/fit.dart';
 import '../core/fx.dart';
 import '../core/loop.dart';
+import '../core/skins.dart';
 import '../logic/hockey_logic.dart';
 import '../net/room.dart';
 import '../net/session.dart';
@@ -41,6 +42,9 @@ class _HockeyState extends LoopState<HockeyGame> {
   }
 
   bool get anyBot => isBot(0) || isBot(1);
+
+  /// شكل مضرب كل لاعب (متجر الأشكال)
+  List<Emblem> get emblems => [emblemOf(session, 0, 'hockey'), emblemOf(session, 1, 'hockey')];
 
   HockeyModel get m => session.model;
   @override
@@ -456,7 +460,7 @@ class _HockeyPainter extends CustomPainter {
   }
 
   /// المضرب: قاعدة بلون اللاعب، حافة أغمق تبين السماكة، ومقبض بالنص مرتفع
-  void _mallet(Canvas canvas, Offset p, double r, Color col, bool active) {
+  void _mallet(Canvas canvas, Offset p, double r, Color col, bool active, [Emblem emblem = Emblem.none]) {
     canvas.drawOval(Rect.fromCenter(center: p.translate(r * 0.15, r * 0.4), width: r * 2.3, height: r * 1.8), Paint()..color = alpha(Colors.black, 0.25));
     if (active) softGlow(canvas, p, r, alpha(col, 0.5), r * 0.4);
     // السماكة
@@ -486,6 +490,8 @@ class _HockeyPainter extends CustomPainter {
         ).createShader(Rect.fromCircle(center: p, radius: k)),
     );
     canvas.drawCircle(p.translate(-k * 0.3, -k * 0.35), k * 0.28, Paint()..color = alpha(Colors.white, 0.7));
+    // الشكل المختار (متجر الأشكال) فوق المقبض
+    paintEmblem(canvas, p, k * 0.72, emblem, col);
   }
 
   @override
@@ -545,7 +551,7 @@ class _HockeyPainter extends CustomPainter {
 
     // المضارب
     for (var p = 0; p < 2; p++) {
-      _mallet(canvas, s.padPos(p), s.rp, C.players[p], s.active[p]);
+      _mallet(canvas, s.padPos(p), s.rp, C.players[p], s.active[p], s.emblems[p]);
     }
 
     // هدف!

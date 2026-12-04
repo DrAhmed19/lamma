@@ -49,7 +49,7 @@ class Client {
       if (m['t'] == 'emo') emos.add(m['i'] as int);
       if (m['t'] == 'err') errs.add(m['m'] as String);
     });
-    send({'t': 'join', 'name': name, 'token': '$name-tok'});
+    send({'t': 'join', 'name': name, 'token': '$name-tok', 'skins': {'hockey': 2, 'bad!': 1, 'connect4': 7}});
   }
 
   void send(Map<String, dynamic> m) => ws.add(jsonEncode(m));
@@ -85,6 +85,7 @@ Future<void> main(List<String> args) async {
   a.send({'t': 'emo', 'i': 1});
   await wait(300);
   await check(() => b.emos.contains(1), 'emoji relayed');
+  await check(() => '${(b.room?['players'] as List?)?.first['skins']}' == '{hockey: 2}', 'skins shared and cleaned');
   a.send({'t': 'tour', 'games': ['xo', 'connect4']});
   await wait(500);
   await check(() => b.room?['tour'] != null && b.room?['game'] == 'xo', 'tour starts');

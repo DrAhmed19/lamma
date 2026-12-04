@@ -14,6 +14,7 @@ import 'package:lamma/games/registry.dart';
 import 'package:lamma/main.dart';
 import 'package:lamma/ui/home.dart';
 import 'package:lamma/ui/setup.dart';
+import 'package:lamma/ui/shop.dart';
 import 'package:lamma/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -104,6 +105,30 @@ void main() {
         await t.tapAt(const Offset(5, 5));
         await t.pump(const Duration(milliseconds: 600));
       }
+    });
+
+    // المتجر: كل الحالات (مختار، مملوك، يكفي، ما يكفي) وتأكيد الشراء
+    testWidgets('المتجر - ${e.key}', (t) async {
+      t.view.physicalSize = e.value;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      Profile.I.coins = 130;
+      await t.pumpWidget(app(const ShopScreen()));
+      await t.pump(const Duration(milliseconds: 600));
+      final f = find.text('النجمة');
+      await t.tap(f.first, warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 600));
+      final buy = find.text('اشترِ');
+      if (buy.evaluate().isNotEmpty) await t.tap(buy.first);
+      await t.pump(const Duration(milliseconds: 600));
+      expect(Profile.I.ownsSkin('hockey', 1), isTrue, reason: 'الشراء يشتغل');
+      expect(Profile.I.coins, 70);
+      await t.tap(find.text('التاج').first, warnIfMissed: false); // ما يكفي: تنبيه
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
+      Profile.I.owned.clear();
+      Profile.I.skin.clear();
     });
 
     // كل لعبة على الجهاز، بكل عدد لاعبين (كلهم أشخاص) وكل مستوى

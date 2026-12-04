@@ -6,12 +6,15 @@ import 'package:flutter/scheduler.dart';
 
 import '../core/fx.dart';
 import '../core/perf.dart';
+import '../core/profile.dart';
+import '../core/skins.dart';
 import '../net/room.dart';
 import '../net/session.dart';
 import 'icons.dart';
 import 'react.dart';
 import 'online.dart' show againLabelOf;
 import 'share_card.dart';
+import 'shop.dart' show CoinsEarned;
 import 'theme.dart';
 
 /// زر يصغر شوية عند الضغط.
@@ -227,6 +230,22 @@ String seatLabel(Session s, int p) {
     return C.playerNames[p % C.playerNames.length];
   }
   return p == s.me ? 'أنت' : s.nameOf(p);
+}
+
+/// شكل اللاعب [p] بلعبة [game] (lib/core/skins.dart): أونلاين من الغرفة، وعلى الجهاز
+/// شكلي أنا لأول شخص بس (الكمبيوتر والباقين الكلاسيكي)
+Emblem emblemOf(Session s, int p, String game) {
+  final list = kSkins[game];
+  if (list == null) return Emblem.none;
+  var i = 0;
+  if (s is OnlineSession) {
+    i = s.room.skinOf(p, game);
+  } else if (s is LocalSession) {
+    final bots = s.bots;
+    final first = bots == null ? 0 : bots.indexOf(false);
+    if (p == first) i = Profile.I.skinFor(game);
+  }
+  return list[validSkin(game, i)].emblem;
 }
 
 /// المسافة اللي يحتاجها لسان الخروج من الحافة اليسرى (الألعاب تخلي هالمسافة فاضية)
@@ -685,6 +704,8 @@ class ResultOverlay extends StatelessWidget {
         _banner(),
         const SizedBox(height: 16),
         _scores(),
+        // العملات اللي ربحها هسه (متجر الأشكال)
+        const CoinsEarned(),
         if (footer != null) ...[
           const SizedBox(height: 14),
           footer!,

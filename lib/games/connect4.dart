@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/draw.dart';
 import '../core/fx.dart';
 import '../core/loop.dart';
+import '../core/skins.dart';
 import '../core/sfx.dart';
 import '../logic/connect4_logic.dart';
 import '../net/room.dart';
@@ -43,6 +44,9 @@ class _C4State extends LoopState<Connect4Game> {
       ? OnlineSession<Connect4Model>(widget.room!)
       : LocalSession(Connect4Model(players: 2, crazy: false, seed: DateTime.now().microsecondsSinceEpoch, level: widget.level),
           bots: widget.bots, level: widget.level);
+
+  /// شكل قطع كل لاعب (متجر الأشكال)
+  List<Emblem> get emblems => [emblemOf(session, 0, 'connect4'), emblemOf(session, 1, 'connect4')];
 
   /// 0 إسقاط عادي، 1 قنبلة (المتوسط)، 2 سحب من تحت (الصعب)
   int mode = 0;
@@ -308,16 +312,17 @@ class _C4Painter extends CustomPainter {
     canvas.drawRRect(RRect.fromRectAndRadius(b, Radius.circular(cs * 0.3)), Paint()..color = const Color(0xFF141F55));
 
     // القطع
+    final em = s.emblems;
     for (var r = 0; r < _C4State.rows; r++) {
       for (var c = 0; c < _C4State.cols; c++) {
         final v = m.grid[r][c];
-        if (v >= 0 && !s.hidden(r, c)) _chip(canvas, cc(c, r.toDouble()), hr * 1.02, C.players[_C4State.pc[v]]);
+        if (v >= 0 && !s.hidden(r, c)) _chip(canvas, cc(c, r.toDouble()), hr * 1.02, C.players[_C4State.pc[v]], em[v]);
       }
     }
     for (final f in s.falls) {
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(0, 0, size.width, b.bottom));
-      _chip(canvas, cc(f.col, f.y), hr * 1.02, C.players[_C4State.pc[f.player]]);
+      _chip(canvas, cc(f.col, f.y), hr * 1.02, C.players[_C4State.pc[f.player]], em[f.player]);
       canvas.restore();
     }
 
@@ -411,7 +416,7 @@ class _C4Painter extends CustomPainter {
   }
 
   /// قطعة مثل قطع اللعبة الحقيقية: سماكة، وجه لامع، وحلقات بارزة بالنص
-  void _chip(Canvas canvas, Offset c, double r, Color col) {
+  void _chip(Canvas canvas, Offset c, double r, Color col, [Emblem emblem = Emblem.none]) {
     canvas.drawCircle(c.translate(0, r * 0.1), r, Paint()..color = darken(col, 0.35));
     canvas.drawCircle(
       c,
@@ -430,6 +435,7 @@ class _C4Painter extends CustomPainter {
     canvas.drawCircle(c.translate(0, -r * 0.02), r * 0.62, ring..color = lighten(col, 0.22));
     canvas.drawCircle(c, r * 0.35, Paint()..color = darken(col, 0.06));
     canvas.drawOval(Rect.fromCenter(center: c.translate(-r * 0.3, -r * 0.45), width: r * 0.6, height: r * 0.3), Paint()..color = alpha(Colors.white, 0.4));
+    paintEmblem(canvas, c, r * 0.5, emblem, col);
   }
 
   @override

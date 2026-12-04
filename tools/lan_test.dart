@@ -32,7 +32,8 @@ class Client {
       if (m['t'] == 'state') state = m['s'] as Map<String, dynamic>;
       if (m['t'] == 'you') seat = m['seat'] as int;
     });
-    send({'t': 'join', 'name': name, 'token': '$name-tok', 'avatar': '🦁'});
+    // أشكال: وحدة صحيحة واثنين غلط (لازم تنشال)
+    send({'t': 'join', 'name': name, 'token': '$name-tok', 'avatar': '🦁', 'skins': {'hockey': 2, 'bad!': 1, 'connect4': 7}});
   }
 
   void send(Map<String, dynamic> m) => ws.add(jsonEncode(m));
@@ -62,6 +63,7 @@ Future<void> main() async {
   await wait();
   check(a.seat == 0 && b.seat == 1, 'seats 0 and 1');
   check(a.room?['host'] == 0, 'first player is host');
+  check('${(b.room?['players'] as List?)?.first['skins']}' == '{hockey: 2}', 'skins shared and cleaned (${(b.room?['players'] as List?)?.first['skins']})');
 
   a.send({'t': 'cfg', 'game': 'xo', 'crazy': false});
   a.send({'t': 'start'});

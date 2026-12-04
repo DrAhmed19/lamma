@@ -199,7 +199,7 @@ class _HazuraState extends LoopState<HazuraGame> {
           child: Row(
             children: [
               Expanded(
-                child: Text(t == myTeam ? 'فريقك' : _teamNames[t],
+                child: Text(t == myTeam ? 'فريقك (${_teamNames[t].split(' ').last})' : _teamNames[t],
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: body(14, weight: FontWeight.w800, color: L.ink)),
               ),
               Text('${m.teamScore[t]}', style: display(28, color: c)),

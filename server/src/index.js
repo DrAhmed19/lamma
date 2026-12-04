@@ -54,6 +54,16 @@ const quickMax = (g) => QUICK_MAX[g] ?? GAME_MAX[g];
 const gameFits = (g, n) =>
   (GAME_MAX[g] ?? 0) >= n && (GAME_MIN[g] ?? 2) <= n && (!GAME_COUNTS[g] || GAME_COUNTS[g].includes(n));
 
+/// الأشكال المختارة: {لعبة: رقم 1-3} بس (الواجهة تتحقق منها، وهنا نحدّها حتى ما تكبر الرسالة)
+const cleanSkins = (x) => {
+  const out = {};
+  if (!x || typeof x !== "object" || Array.isArray(x)) return out;
+  for (const [k, v] of Object.entries(x).slice(0, 12)) {
+    if (/^[a-z0-9]{1,12}$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 3) out[k] = v;
+  }
+  return out;
+};
+
 /// بطولة العائلة: كل واحد يلعب ويا اللي جنبه بالدائرة (n مباراة، كل لاعب مباراتين ضد خصمين مختلفين).
 /// الزوجية أول ثم الفردية حتى نفس اللاعب ما يلعب مباراتين ورا بعض قدر الإمكان. (نفسها بـ lan_room.dart)
 const familyPairs = (seats) => {
@@ -521,6 +531,7 @@ export class Room {
       pid: p.pid ?? "",
       on: on.has(Number(seat)),
       bot: !!p.bot,
+      skins: p.skins ?? {},
     }));
     players.sort((a, b) => a.seat - b.seat);
     return {
@@ -1150,6 +1161,7 @@ export class Room {
     // الغرف العامة: الممنوع ما يدخل
     if (meta.public && pre?.ban) return this.send(ws, { t: "err", m: "banned", ...pre.ban });
     const avoid = meta.public ? cleanPids(msg.avoid) : [];
+    const skins = cleanSkins(msg.skins);
     let seat = -1;
     for (const [s, p] of Object.entries(meta.players)) {
       if (token && p.token === token) seat = Number(s);
@@ -1167,13 +1179,14 @@ export class Room {
       meta.players[seat].avatar = avatar;
       meta.players[seat].pid = pid;
       meta.players[seat].avoid = avoid;
+      meta.players[seat].skins = skins;
     } else {
       const taken = new Set(Object.keys(meta.players).map(Number));
       const max = meta.public ? quickMax(meta.game) ?? MAX_PLAYERS : meta.cap ?? MAX_PLAYERS;
       if (taken.size >= max) return this.send(ws, { t: "err", m: "full" });
       for (let s = 0; s < MAX_PLAYERS && seat < 0; s++) if (!taken.has(s)) seat = s;
       if (seat < 0) return this.send(ws, { t: "err", m: "full" });
-      meta.players[seat] = { name, token, avatar, pid, avoid };
+      meta.players[seat] = { name, token, avatar, pid, avoid, skins };
       if (meta.host >= 0) this.notice("joined", meta, seat);
     }
     delete meta.gone[seat];

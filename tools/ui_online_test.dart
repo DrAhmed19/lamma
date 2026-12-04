@@ -62,6 +62,9 @@ const cases = [
   ('tug', 2, false),
   ('xo', 2, false),
   ('connect4', 2, false),
+  // بطولة العائلة: 4 بالدور (إكس أو وأربعة بالصف)، والباقي يتفرجون
+  ('family', 4, false),
+  ('family', 5, false),
 ];
 
 Future<void> loadFont(String family, List<String> files) async {
@@ -187,7 +190,8 @@ void main() {
         addTearDown(t.view.reset);
         final r = math.Random(n * 13 + id.length);
         final withBots = id.endsWith('-bot');
-        final gid = withBots ? id.substring(0, id.length - 4) : id;
+        final family = id == 'family';
+        final gid = family ? 'xo' : (withBots ? id.substring(0, id.length - 4) : id);
 
         final host = (await t.runAsync(LanHost.start))!;
         // الاتصال لازم ينبني بالوقت الحقيقي (مو الوقت الوهمي مال الاختبار)
@@ -227,14 +231,18 @@ void main() {
         }
         expect(room.players.length, n, reason: 'كل اللاعبين دخلوا الغرفة');
         await shot(t, shotKey, '${id}_lobby_${e.key}');
-        room.start();
+        if (family) {
+          room.startTour(['xo', 'connect4'], family: true);
+        } else {
+          room.start();
+        }
         await real(t, 300);
         await t.pump(const Duration(seconds: 1));
 
         // نلعب: الوهميين يتحركون، وأنا ألمس الشاشة عشوائياً
         for (var step = 0; step < 220; step++) {
           for (final b in bots) {
-            if (r.nextInt(3) == 0) b.play(gid, r);
+            if (r.nextInt(3) == 0) b.play((b.room?['game'] as String?) ?? gid, r);
           }
           if (r.nextInt(2) == 0) {
             final at = Offset(r.nextDouble() * e.value.width, r.nextDouble() * e.value.height);
@@ -251,6 +259,14 @@ void main() {
           await real(t, 40);
           await t.pump(const Duration(milliseconds: 150));
           if (step == 40) await shot(t, shotKey, '${id}_${e.key}');
+          if (step == 200) await shot(t, shotKey, '${id}_late_${e.key}');
+          if (family && step % 30 == 29) {
+            // البطولة تمشي: أي واحد يضغط «التالي» بعد النتيجة
+            for (final b in bots) {
+              b.send({'t': 'again'});
+            }
+            if (step == 89) await shot(t, shotKey, '${id}${n}_mid_${e.key}');
+          }
         }
 
         for (final b in bots) {

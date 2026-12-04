@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'sfx.dart';
+import 'skins.dart';
 
 /// صور رمزية بسيطة يختار منها اللاعب
 const kAvatars = ['😀', '😎', '🦁', '🐱', '🐼', '🦊', '🐸', '🐵', '🦄', '🐯', '🐙', '🐢', '🤖', '🚀', '🌟', '👑'];
@@ -94,6 +95,63 @@ class Profile extends ChangeNotifier {
     _save();
   }
 
+  // ------------------------------------------------------------ العملات والأشكال
+
+  /// العملات: تنربح باللعب (الفوز أكثر، والبطولة أكثر) ومكافأة أول لعبة باليوم. بدون شراء حقيقي.
+  int coins = 0;
+
+  /// الأشكال المشتراة ('hockey:2')، والمختار لكل لعبة
+  final owned = <String>{};
+  final skin = <String, int>{};
+
+  /// آخر يوم أخذ بيه مكافأة اليوم (yyyymmdd)
+  int bonusDay = 0;
+
+  /// آخر ربح (حتى شاشة النتيجة تعرضه): كم، ومنو منه مكافأة اليوم، ووكته
+  int lastEarn = 0, lastBonus = 0;
+  DateTime lastEarnAt = DateTime(2000);
+
+  static const winCoins = 10, playCoins = 4, practiceCoins = 3, dailyBonus = 20, tourCoins = 30;
+
+  bool ownsSkin(String game, int i) => i == 0 || owned.contains('$game:$i');
+  int skinFor(String game) => validSkin(game, skin[game] ?? 0);
+
+  /// شراء شكل (يرجّع false إذا العملات ما تكفي)
+  bool buySkin(String game, int i) {
+    if (kSkins[game] == null || i <= 0 || i >= kSkins[game]!.length || ownsSkin(game, i)) return false;
+    final price = kSkins[game]![i].price;
+    if (coins < price) return false;
+    coins -= price;
+    owned.add('$game:$i');
+    skin[game] = i;
+    notifyListeners();
+    _save();
+    return true;
+  }
+
+  void chooseSkin(String game, int i) {
+    if (!ownsSkin(game, i)) return;
+    skin[game] = i;
+    notifyListeners();
+    _save();
+  }
+
+  /// الأشكال المختارة (غير الكلاسيكي) للإرسال ويا الدخول للغرفة
+  Map<String, int> get skinsForRoom => {for (final e in skin.entries) if (e.value > 0 && ownsSkin(e.key, e.value)) e.key: e.value};
+
+  void _earn(int n) {
+    final now = DateTime.now();
+    final day = now.year * 10000 + now.month * 100 + now.day;
+    lastBonus = 0;
+    if (day != bonusDay) {
+      bonusDay = day;
+      lastBonus = dailyBonus;
+    }
+    lastEarn = n + lastBonus;
+    lastEarnAt = now;
+    coins += lastEarn;
+  }
+
   /// أفضل زمن استجابة بلعبة أسرع إصبع (ملّي ثانية)، 0 = ما أكو
   int bestReaction = 0;
   int tournamentsWon = 0;
@@ -133,6 +191,13 @@ class Profile extends ChangeNotifier {
       tournamentsWon = _p!.getInt('tours') ?? 0;
       onlineGames = _p!.getInt('onlineGames') ?? 0;
       quickTap = _p!.getBool('quickTap') ?? true;
+      coins = _p!.getInt('coins') ?? 0;
+      bonusDay = _p!.getInt('bonusDay') ?? 0;
+      owned.addAll(_p!.getStringList('owned') ?? const []);
+      final sk = _p!.getString('skin');
+      if (sk != null) {
+        (jsonDecode(sk) as Map<String, dynamic>).forEach((k, v) => skin[k] = v as int);
+      }
       // مطفي من قبل: يبقى مطفي (ما نشغّله إذا شي ثاني طفّاه)
       if (_p!.getBool('sound') == false) Sfx.enabled = false;
       final s = _p!.getString('stats');
@@ -169,6 +234,10 @@ class Profile extends ChangeNotifier {
       await p.setInt('tours', tournamentsWon);
       await p.setInt('onlineGames', onlineGames);
       await p.setBool('quickTap', quickTap);
+      await p.setInt('coins', coins);
+      await p.setInt('bonusDay', bonusDay);
+      await p.setStringList('owned', owned.toList());
+      await p.setString('skin', jsonEncode(skin));
       await p.setBool('sound', Sfx.enabled);
       await p.setString('stats', jsonEncode({for (final e in stats.entries) e.key: e.value.toJson()}));
       await p.setString('rivals', jsonEncode({for (final e in rivals.entries) e.key: e.value.toJson()}));
@@ -200,6 +269,8 @@ class Profile extends ChangeNotifier {
     final s = stats.putIfAbsent(game, GameStat.new);
     s.played++;
     if (won == true) s.won++;
+    // على نفس الجهاز ما نعرف منو فاز: عملات قليلة للتمرين
+    _earn(won == true ? winCoins : (online ? playCoins : practiceCoins));
     if (online) {
       onlineGames++;
       winStreak[game] = won == true ? (winStreak[game] ?? 0) + 1 : 0;
@@ -237,6 +308,9 @@ class Profile extends ChangeNotifier {
 
   void recordTournamentWin() {
     tournamentsWon++;
+    coins += tourCoins;
+    lastEarn += tourCoins;
+    lastEarnAt = DateTime.now();
     notifyListeners();
     _save();
   }

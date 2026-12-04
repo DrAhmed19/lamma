@@ -18,6 +18,7 @@ import 'invite.dart';
 import 'kit.dart';
 import 'profile_ui.dart';
 import 'setup.dart';
+import 'shop.dart';
 import 'art.dart';
 import 'theme.dart';
 import 'update.dart';
@@ -207,6 +208,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ],
             ),
           ),
+          // العملات (تفتح المتجر)
+          const CoinsChip(),
+          const SizedBox(width: 10),
           // الملف الشخصي
           ListenableBuilder(
             listenable: Profile.I,

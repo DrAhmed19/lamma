@@ -25,6 +25,9 @@ class _Player {
   String name, avatar;
   final String token;
 
+  /// الأشكال المختارة {لعبة: 1-3} (نفس cleanSkins بالسيرفر)
+  Map<String, int> skins = const {};
+
   /// كمبيوتر (يلعبه صاحب الغرفة بنفسه، "موجود" دائماً)
   final bool bot;
 }
@@ -42,6 +45,17 @@ const gameCounts = {
 bool gameFits(String g, int n) =>
     (gameMax[g] ?? 0) >= n && (gameMin[g] ?? 2) <= n && (gameCounts[g]?.contains(n) ?? true);
 const _emojis = 12;
+
+/// الأشكال المختارة: {لعبة: رقم 1-3} بس (نفس cleanSkins بالسيرفر)
+Map<String, int> cleanSkins(Object? x) {
+  final out = <String, int>{};
+  if (x is! Map) return out;
+  for (final e in x.entries.take(12)) {
+    final k = '${e.key}', v = e.value;
+    if (RegExp(r'^[a-z0-9]{1,12}$').hasMatch(k) && v is int && v >= 1 && v <= 3) out[k] = v;
+  }
+  return out;
+}
 
 /// بطولة العائلة: كل واحد يلعب ويا اللي جنبه بالدائرة (n مباراة، كل لاعب مباراتين ضد خصمين مختلفين).
 /// الزوجية أول ثم الفردية. (نفسها بـ server/src/index.js)
@@ -186,7 +200,7 @@ class LanRoom {
   Map<String, dynamic> _roomState() {
     final on = _online();
     final list = players.entries
-        .map((e) => {'seat': e.key, 'name': e.value.name, 'avatar': e.value.avatar, 'on': on.contains(e.key), 'bot': e.value.bot})
+        .map((e) => {'seat': e.key, 'name': e.value.name, 'avatar': e.value.avatar, 'on': on.contains(e.key), 'bot': e.value.bot, 'skins': e.value.skins})
         .toList()
       ..sort((a, b) => (a['seat'] as int).compareTo(b['seat'] as int));
     return {
@@ -654,6 +668,7 @@ class LanRoom {
     if (name.isEmpty) name = 'لاعب';
     var avatar = '${msg['avatar'] ?? ''}';
     if (avatar.length > 8) avatar = avatar.substring(0, 8);
+    final skins = cleanSkins(msg['skins']);
     var token = '${msg['token'] ?? ''}';
     if (token.length > 40) token = token.substring(0, 40);
     if (token.isNotEmpty && banned.contains(token)) return _send(peer, {'t': 'err', 'm': 'kicked'});
@@ -674,14 +689,15 @@ class LanRoom {
       }
       players[seat]!
         ..name = name
-        ..avatar = avatar;
+        ..avatar = avatar
+        ..skins = skins;
     } else {
       if (players.length >= cap) return _send(peer, {'t': 'err', 'm': 'full'});
       for (var s = 0; s < maxPlayers && seat < 0; s++) {
         if (!players.containsKey(s)) seat = s;
       }
       if (seat < 0) return _send(peer, {'t': 'err', 'm': 'full'});
-      players[seat] = _Player(name, token, avatar);
+      players[seat] = _Player(name, token, avatar)..skins = skins;
       if (host >= 0) _notice('joined', seat);
     }
     gone.remove(seat);
