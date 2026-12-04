@@ -115,15 +115,19 @@ void main() {
       Profile.I.coins = 130;
       await t.pumpWidget(app(const ShopScreen()));
       await t.pump(const Duration(milliseconds: 600));
-      final f = find.text('النجمة');
+      final f = find.text('الزهرة'); // أربعة في صف، 120
+      await t.ensureVisible(f.first);
+      await t.pump(const Duration(milliseconds: 300));
       await t.tap(f.first, warnIfMissed: false);
       await t.pump(const Duration(milliseconds: 600));
       final buy = find.text('اشترِ');
       if (buy.evaluate().isNotEmpty) await t.tap(buy.first);
       await t.pump(const Duration(milliseconds: 600));
-      expect(Profile.I.ownsSkin('hockey', 1), isTrue, reason: 'الشراء يشتغل');
-      expect(Profile.I.coins, 70);
-      await t.tap(find.text('التاج').first, warnIfMissed: false); // ما يكفي: تنبيه
+      expect(Profile.I.ownsSkin('connect4', 2), isTrue, reason: 'الشراء يشتغل');
+      expect(Profile.I.coins, 10);
+      await t.ensureVisible(find.text('الشعلة').first);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(find.text('الشعلة').first, warnIfMissed: false); // ما يكفي: تنبيه
       await t.pump(const Duration(milliseconds: 600));
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 5));
