@@ -5,6 +5,7 @@ import 'connect4_logic.dart';
 import 'domino_bot.dart';
 import 'domino_logic.dart';
 import 'game_model.dart';
+import 'hazura_logic.dart';
 import 'hockey_bot.dart';
 import 'hockey_logic.dart';
 import 'muhaibes_bot.dart';
@@ -20,13 +21,13 @@ import 'xo_bot.dart';
 import 'xo_logic.dart';
 
 /// كل الألعاب اللي قواعدها صارت على الأساس المشترك (تشتغل أونلاين)
-const onlineGames = {'xo', 'connect4', 'tug', 'pigeon', 'hockey', 'reaction', 'quiz', 'muhaibes', 'domino', 'whois', 'spy'};
+const onlineGames = {'xo', 'connect4', 'tug', 'pigeon', 'hockey', 'reaction', 'quiz', 'muhaibes', 'domino', 'whois', 'spy', 'hazura'};
 
 /// ألعاب يلعبها الكمبيوتر (بالغرف وعلى الجهاز)
 const botGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes'};
 
 /// ألعاب بيها مستويات (سهل/متوسط/صعب) بدل عادي/مجنون
-const levelGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes', 'whois', 'spy'};
+const levelGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes', 'whois', 'spy', 'hazura'};
 
 /// حركة الكمبيوتر بلعبة [m] للاعب [player] بمستوى [level] (0-2). null = ماكو شي يسويه هسة.
 /// [peek] = بس نسأل "عنده شي يسويه؟" بدون ما يحسب الحركة (رخيص، كل إطار).
@@ -122,6 +123,8 @@ GameModel createModel(String id, {required int players, required bool crazy, req
       return WhoisModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
     case 'spy':
       return SpyModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
+    case 'hazura':
+      return HazuraModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
   }
   throw ArgumentError('unknown game $id');
 }
@@ -150,6 +153,8 @@ GameModel restoreModel(Map<String, dynamic> j) {
       return WhoisModel.restore(j);
     case 'spy':
       return SpyModel.restore(j);
+    case 'hazura':
+      return HazuraModel.restore(j);
   }
   throw ArgumentError('unknown game ${j['id']}');
 }

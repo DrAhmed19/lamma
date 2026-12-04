@@ -4,6 +4,7 @@ import '../net/room.dart';
 import '../ui/icons.dart';
 import 'connect4.dart';
 import 'domino.dart';
+import 'hazura.dart';
 import 'hockey.dart';
 import 'muhaibes.dart';
 import 'pigeon.dart';
@@ -172,6 +173,26 @@ final games = <GameInfo>[
     colors: const [Color(0xFF2E8BFF), Color(0xFF14295E)],
     icon: WhoisIcon.new,
     online: (room) => WhoisGame(room: room),
+    local: false,
+    quick: false,
+  ),
+  GameInfo(
+    id: 'hazura',
+    title: 'حزورة الكلمة',
+    tagline: 'صِفها ولا تقلها!',
+    howTo: 'فريقان. في كل دور يرى لاعب واحد كلمة ويصفها لفريقه بصوته دون أن يقولها، وفريقه يخمّن بصوت عالٍ. '
+        'إذا عرفوها يضغط «صح» ويأخذون نقطة، أو «تخطّي» لكلمة أخرى. الفريق الآخر يرى الكلمة والكلمات الممنوعة، '
+        'وإذا قالها الواصف يضغطون «مخالفة» فتُلغى الكلمة. يصف كل لاعب مرة على الأقل، والفريق الأكثر نقاطًا يفوز. كل لاعب على هاتفه.',
+    levels: const [
+      '90 ثانية لكل دور، ولا كلمات ممنوعة: صِف كما تشاء.',
+      '60 ثانية، ومع كل كلمة 3 كلمات ممنوعة يراقبها الفريق الآخر.',
+      '45 ثانية، والمخالفة تنقص نقطة، والتخطّي 3 مرات فقط في الدور.',
+    ],
+    minPlayers: 4,
+    maxPlayers: 8,
+    colors: const [Color(0xFF14B8A6), Color(0xFF0B4F49)],
+    icon: HazuraIcon.new,
+    online: (room) => HazuraGame(room: room),
     local: false,
     quick: false,
   ),

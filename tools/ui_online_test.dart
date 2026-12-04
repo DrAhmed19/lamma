@@ -32,6 +32,8 @@ const cases = [
   ('whois', 8, true),
   ('spy', 3, false),
   ('spy', 8, true),
+  ('hazura', 4, false),
+  ('hazura', 8, true),
   ('muhaibes', 4, false),
   ('muhaibes', 8, false),
   ('domino', 2, false),
@@ -109,6 +111,8 @@ class Bot {
       case 'domino':
         final hand = (s['hands'] as List)[p] as List;
         d = hand.isEmpty || r.nextInt(4) == 0 ? {'a': 'draw'} : {'a': 'play', 't': hand[r.nextInt(hand.length)], 's': r.nextBool() ? 'l' : 'r'};
+      case 'hazura':
+        d = {'a': ['go', 'ok', 'ok', 'skip', 'foul'][r.nextInt(5)], 'w': ((s['deck'] as List)[s['di'] as int] as int)};
       case 'whois':
         d = {'a': 'vote', 't': r.nextInt(n)};
       case 'spy':
