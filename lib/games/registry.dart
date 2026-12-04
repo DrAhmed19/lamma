@@ -4,6 +4,7 @@ import '../net/room.dart';
 import '../ui/icons.dart';
 import 'connect4.dart';
 import 'domino.dart';
+import 'draw.dart';
 import 'hazura.dart';
 import 'hockey.dart';
 import 'muhaibes.dart';
@@ -173,6 +174,26 @@ final games = <GameInfo>[
     colors: const [Color(0xFF2E8BFF), Color(0xFF14295E)],
     icon: WhoisIcon.new,
     online: (room) => WhoisGame(room: room),
+    local: false,
+    quick: false,
+  ),
+  GameInfo(
+    id: 'draw',
+    title: 'سباق الرسم',
+    tagline: 'ارسمها وخلّيهم يعرفونها',
+    howTo: 'في كل دور يصبح لاعب رسّامًا: يختار كلمة من ثلاث ويرسمها، والرسمة تظهر عند الجميع لحظة بلحظة. '
+        'البقية يكتبون تخميناتهم، وأول من يعرفها يأخذ نقاطًا أكثر، والرسّام يأخذ نقطتين عن كل من عرفها. '
+        'لا تهمّ الأخطاء الإملائية البسيطة. يرسم كل لاعب مرة (ومرتين إذا كنتم 3 أو 4). كل لاعب على هاتفه.',
+    levels: const [
+      'كلمات سهلة، و80 ثانية للرسم، والحرف الأول ظاهر من البداية.',
+      'كلمات أصعب قليلًا، و60 ثانية، والحرف الأول يظهر في منتصف الوقت.',
+      'كلمات صعبة (مشاعر ومهن وأماكن)، و45 ثانية فقط، وبدون تلميح.',
+    ],
+    minPlayers: 3,
+    maxPlayers: 8,
+    colors: const [Color(0xFFF59E0B), Color(0xFF7A4A05)],
+    icon: DrawIcon.new,
+    online: (room) => DrawGame(room: room),
     local: false,
     quick: false,
   ),

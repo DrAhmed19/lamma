@@ -50,6 +50,13 @@ Map<String, dynamic> randomInput(String id, GameModel m, math.Random r, int p) {
       return {'a': 'play', 't': hand[r.nextInt(hand.length)], 's': r.nextBool() ? 'l' : 'r'};
     case 'whois':
       return {'a': 'vote', 't': r.nextInt(m.players)};
+    case 'draw':
+      final k = r.nextInt(8);
+      if (k == 0) return {'a': 'pick', 'i': r.nextInt(4) - 1};
+      if (k == 1) return {'a': 'guess', 't': ['شمس', 'قطه', 'بيت', 'xx', ''][r.nextInt(5)]};
+      if (k == 2) return {'a': ['undo', 'clear'][r.nextInt(2)]};
+      if (k == 3) return {'a': 'more', 'p': [for (var i = 0; i < 1 + r.nextInt(9); i++) r.nextInt(1300) - 100]};
+      return {'a': 'pen', 's': [r.nextInt(10), r.nextInt(4), for (var i = 0; i < 2 + r.nextInt(30); i++) r.nextInt(1100)]};
     case 'hazura':
       return {'a': ['go', 'ok', 'ok', 'skip', 'foul'][r.nextInt(5)]};
     case 'spy':

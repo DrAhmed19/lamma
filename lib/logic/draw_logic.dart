@@ -310,14 +310,13 @@ class DrawModel extends GameModel {
     if (alive.length < 2) {
       _final();
     } else if (player == drawer && (phase == 'choose' || phase == 'draw')) {
-      word >= 0 ? _reveal() : _choose_skip();
+      word >= 0 ? _reveal() : _skipTurn();
     } else if (phase == 'draw' && _allGot) {
       _reveal();
     }
   }
 
-  // ignore: non_constant_identifier_names
-  void _choose_skip() {
+  void _skipTurn() {
     oi++;
     _choose();
   }
