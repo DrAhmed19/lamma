@@ -30,13 +30,14 @@ class _Player {
 }
 
 /// أكثر عدد لاعبين لكل لعبة (نفس GAME_MAX بالسيرفر)
-const gameMax = {'xo': 2, 'connect4': 2, 'tug': 2, 'hockey': 2, 'pigeon': 4, 'reaction': 4, 'quiz': 4, 'muhaibes': 8, 'domino': 4, 'whois': 8, 'spy': 8, 'hazura': 8, 'draw': 8};
+const gameMax = {'xo': 2, 'connect4': 2, 'tug': 2, 'hockey': 2, 'pigeon': 4, 'reaction': 4, 'quiz': 4, 'muhaibes': 8, 'domino': 4, 'whois': 8, 'spy': 8, 'hazura': 8, 'draw': 8, 'soccer': 4, 'memory': 4, 'math': 8};
 
 /// أقل عدد لاعبين (نفس GAME_MIN، الباقي 2)
 const gameMin = {'muhaibes': 4, 'whois': 3, 'spy': 3, 'hazura': 4, 'draw': 3};
 /// ألعاب تنلعب بأعداد معينة بس (نفس GAME_COUNTS)
 const gameCounts = {
   'domino': [2, 4],
+  'soccer': [2, 4],
 };
 bool gameFits(String g, int n) =>
     (gameMax[g] ?? 0) >= n && (gameMin[g] ?? 2) <= n && (gameCounts[g]?.contains(n) ?? true);

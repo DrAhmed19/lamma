@@ -46,6 +46,14 @@ const cases = [
   ('pigeon', 2, false),
   ('pigeon', 4, true),
   ('hockey', 2, false),
+  ('math', 2, false),
+  ('math', 8, true),
+  ('memory', 2, false),
+  ('memory', 4, true),
+  ('memory-bot', 3, false),
+  ('soccer', 2, false),
+  ('soccer', 4, true),
+  ('soccer-bot', 4, false),
   ('quiz', 4, false),
   ('reaction', 3, false),
   ('tug', 2, false),
@@ -102,6 +110,7 @@ class Bot {
       case 'tug':
       case 'reaction':
         d = {'m': 'tap'};
+      case 'soccer':
       case 'hockey':
         d = {'m': 'pad', 'x': r.nextDouble(), 'y': r.nextDouble()};
       case 'pigeon':
@@ -113,6 +122,10 @@ class Bot {
       case 'domino':
         final hand = (s['hands'] as List)[p] as List;
         d = hand.isEmpty || r.nextInt(4) == 0 ? {'a': 'draw'} : {'a': 'play', 't': hand[r.nextInt(hand.length)], 's': r.nextBool() ? 'l' : 'r'};
+      case 'math':
+        d = {'m': 'ans', 'a': r.nextInt(4)};
+      case 'memory':
+        d = {'a': 'flip', 'i': r.nextInt(64)};
       case 'draw':
         final k = r.nextInt(5);
         d = k == 0

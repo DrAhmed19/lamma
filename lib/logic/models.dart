@@ -9,12 +9,16 @@ import 'game_model.dart';
 import 'hazura_logic.dart';
 import 'hockey_bot.dart';
 import 'hockey_logic.dart';
+import 'math_logic.dart';
+import 'memory_logic.dart';
 import 'muhaibes_bot.dart';
 import 'muhaibes_logic.dart';
 import 'pigeon_bot.dart';
 import 'pigeon_logic.dart';
 import 'quiz_logic.dart';
 import 'reaction_logic.dart';
+import 'soccer_bot.dart';
+import 'soccer_logic.dart';
 import 'spy_logic.dart';
 import 'tug_logic.dart';
 import 'whois_logic.dart';
@@ -22,13 +26,13 @@ import 'xo_bot.dart';
 import 'xo_logic.dart';
 
 /// كل الألعاب اللي قواعدها صارت على الأساس المشترك (تشتغل أونلاين)
-const onlineGames = {'xo', 'connect4', 'tug', 'pigeon', 'hockey', 'reaction', 'quiz', 'muhaibes', 'domino', 'whois', 'spy', 'hazura', 'draw'};
+const onlineGames = {'xo', 'connect4', 'tug', 'pigeon', 'hockey', 'reaction', 'quiz', 'muhaibes', 'domino', 'whois', 'spy', 'hazura', 'draw', 'soccer', 'memory', 'math'};
 
 /// ألعاب يلعبها الكمبيوتر (بالغرف وعلى الجهاز)
-const botGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes'};
+const botGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes', 'soccer', 'memory', 'math'};
 
 /// ألعاب بيها مستويات (سهل/متوسط/صعب) بدل عادي/مجنون
-const levelGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes', 'whois', 'spy', 'hazura', 'draw'};
+const levelGames = {'domino', 'xo', 'connect4', 'quiz', 'reaction', 'tug', 'hockey', 'pigeon', 'muhaibes', 'whois', 'spy', 'hazura', 'draw', 'soccer', 'memory', 'math'};
 
 /// حركة الكمبيوتر بلعبة [m] للاعب [player] بمستوى [level] (0-2). null = ماكو شي يسويه هسة.
 /// [peek] = بس نسأل "عنده شي يسويه؟" بدون ما يحسب الحركة (رخيص، كل إطار).
@@ -80,6 +84,15 @@ Map<String, dynamic>? botMove(GameModel m, int player, int level, math.Random r,
     if (peek) return !m.over && !m.counting ? const {'w': 0} : null;
     return HockeyBot.move(m, player, level, r);
   }
+  if (m is MathModel) return MathBot.move(m, player, level, peek: peek);
+  if (m is MemoryModel) {
+    if (peek) return !m.over && m.phase == 'play' && m.turn == player ? const {} : null;
+    return MemoryBot.move(m, player, level);
+  }
+  if (m is SoccerModel) {
+    if (peek) return !m.over && !m.counting ? const {'w': 0} : null;
+    return SoccerBot.move(m, player, level, r);
+  }
   if (m is TugModel) {
     if (m.over || m.counting) return null;
     // ضغطات بالثانية (الإنسان العادي 6-7)
@@ -124,6 +137,12 @@ GameModel createModel(String id, {required int players, required bool crazy, req
       return WhoisModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
     case 'spy':
       return SpyModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
+    case 'math':
+      return MathModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 0 : level);
+    case 'memory':
+      return MemoryModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 0 : level);
+    case 'soccer':
+      return SoccerModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 0 : level);
     case 'draw':
       return DrawModel(players: players, crazy: crazy, seed: seed, level: level < 0 ? 1 : level);
     case 'hazura':
@@ -160,6 +179,12 @@ GameModel restoreModel(Map<String, dynamic> j) {
       return HazuraModel.restore(j);
     case 'draw':
       return DrawModel.restore(j);
+    case 'soccer':
+      return SoccerModel.restore(j);
+    case 'memory':
+      return MemoryModel.restore(j);
+    case 'math':
+      return MathModel.restore(j);
   }
   throw ArgumentError('unknown game ${j['id']}');
 }

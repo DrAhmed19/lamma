@@ -20,7 +20,7 @@ int play(String id, int a, int b, int seed) {
 }
 
 void main() {
-  for (final id in ['reaction', 'tug', 'hockey']) {
+  for (final id in ['reaction', 'tug', 'hockey', 'soccer']) {
     var strong = 0;
     for (var g = 0; g < 10; g++) {
       // نفس موديل (مستوى اللاعب 0) بس سرعة اللاعب 1 أضعف

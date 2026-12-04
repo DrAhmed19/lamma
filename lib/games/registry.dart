@@ -7,10 +7,13 @@ import 'domino.dart';
 import 'draw.dart';
 import 'hazura.dart';
 import 'hockey.dart';
+import 'math.dart';
+import 'memory.dart';
 import 'muhaibes.dart';
 import 'pigeon.dart';
 import 'quiz.dart';
 import 'reaction.dart';
+import 'soccer.dart';
 import 'tug.dart';
 import 'spy.dart';
 import 'whois.dart';
@@ -236,6 +239,62 @@ final games = <GameInfo>[
     online: (room) => SpyGame(room: room),
     local: false,
     quick: false,
+  ),
+  GameInfo(
+    id: 'math',
+    title: 'سباق الحساب',
+    tagline: 'من الأسرع في الحساب؟',
+    howTo: 'تظهر مسألة وأربعة أجوبة، وأول من يختار الجواب الصحيح يأخذ نقطة. انتبه: الجواب الخاطئ يجمّدك 3 ثوانٍ! '
+        'المسائل تصعب كلما تقدّم المتصدّر، وأول من يصل إلى 10 نقاط يفوز.',
+    levels: const [
+      'جمع وطرح فقط.',
+      'ضرب وقسمة مع الجمع والطرح.',
+      'كل العمليات مع أقواس وأرقام أكبر. والكمبيوتر سريع جدًا.',
+    ],
+    minPlayers: 2,
+    maxPlayers: 8,
+    colors: const [Color(0xFF0EA5E9), Color(0xFF0B4F72)],
+    icon: MathIcon.new,
+    play: (level, bots) => MathGame(level: level, bots: bots),
+    online: (room) => MathGame(room: room),
+  ),
+  GameInfo(
+    id: 'memory',
+    title: 'ذاكرة الصور',
+    tagline: 'تذكّر مكان كل صورة',
+    howTo: 'كروت مقلوبة، وفي دورك تقلب كارتين. إذا كانت الصورتان متشابهتين تأخذ نقطة وتلعب مرة أخرى، '
+        'وإلا تنقلبان من جديد وينتقل الدور. ركّز وتذكّر أماكن الصور! من يجمع أزواجًا أكثر يفوز.',
+    levels: const [
+      '16 كارتًا (4×4): 8 أزواج.',
+      '36 كارتًا (6×6): 18 زوجًا.',
+      '64 كارتًا (8×8): 32 زوجًا، ويمكنك التكبير بإصبعين. والكمبيوتر لا ينسى تقريبًا.',
+    ],
+    minPlayers: 2,
+    maxPlayers: 4,
+    colors: const [Color(0xFF6C5CE7), Color(0xFF2B1F7A)],
+    icon: MemoryIcon.new,
+    play: (level, bots) => MemoryGame(level: level, bots: bots),
+    online: (room) => MemoryGame(room: room),
+  ),
+  GameInfo(
+    id: 'soccer',
+    title: 'كرة قدم صغيرة',
+    tagline: 'سجّل في مرمى الخصم',
+    howTo: 'ملعب من فوق، وكل لاعب دائرة بلونه. اسحب إصبعك لتحريك لاعبك واضرب الكرة نحو مرمى الخصم: '
+        'كلما كانت حركتك أسرع كانت الضربة أقوى. أول من يسجّل 5 أهداف يفوز. لاعبان (واحد ضد واحد) أو أربعة (اثنان ضد اثنين).',
+    levels: const [
+      'مرمى عريض وبدون وقت: أول من يسجّل 5 أهداف يفوز.',
+      'مرمى أصغر و3 دقائق. إذا تعادلتم فالهدف الذهبي يحسمها.',
+      'حارس آلي لكل فريق يدافع عن مرماه، و3 دقائق. والكمبيوتر بأقوى حالاته.',
+    ],
+    minPlayers: 2,
+    maxPlayers: 4,
+    counts: const [2, 4],
+    teamsAt: const [4],
+    colors: const [Color(0xFF3BAA4E), Color(0xFF145A24)],
+    icon: SoccerIcon.new,
+    play: (level, bots) => SoccerGame(level: level, bots: bots),
+    online: (room) => SoccerGame(room: room),
   ),
   GameInfo(
     id: 'hockey',

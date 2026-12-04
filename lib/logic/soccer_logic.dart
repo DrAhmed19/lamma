@@ -53,7 +53,7 @@ class SoccerModel extends GameModel {
   static const h = 1.6;
   static const rp = 0.072; // نص قطر اللاعب
   static const rb = 0.046; // نص قطر الكرة
-  static const rk = 0.07; // الحارس
+  static const rk = 0.058; // الحارس
   static const matchTime = 180.0;
   static const maxSpeed = 3.0;
 
@@ -67,7 +67,7 @@ class SoccerModel extends GameModel {
   bool get teams => players == 4;
 
   final int level;
-  double get gw => const [0.22, 0.18, 0.16][level];
+  double get gw => const [0.24, 0.21, 0.22][level];
   bool get timed => level >= 1;
   bool get keepers => level == 2;
 
@@ -86,7 +86,7 @@ class SoccerModel extends GameModel {
   bool golden = false;
   int win = -1;
   bool finished = false;
-  double _lastWall = -1;
+  double _lastWall = -1, _stuck = 0, _ax = 0, _ay = 0;
 
   static int teamOf(int p) => p % 2;
   bool get counting => time < startAt;
@@ -212,7 +212,7 @@ class SoccerModel extends GameModel {
     for (var t = 0; t < 2; t++) {
       // يتابع الكرة بالعرض، أبطأ من اللاعب، وما يطلع من مرماه
       final want = bx.clamp(0.5 - gw + rk * 0.5, 0.5 + gw - rk * 0.5).toDouble();
-      final step = 0.9 * sdt;
+      final step = 0.5 * sdt;
       kx[t] += (want - kx[t]).clamp(-step, step);
     }
   }
@@ -285,6 +285,40 @@ class SoccerModel extends GameModel {
     }
     for (var p = 0; p < players; p++) {
       if (!out[p]) _bounce(px[p], py[p], rp, vx[p], vy[p], 1.55, kick: true);
+    }
+    // الكرة ما تطلع من الملعب (إلا بالمرمى): إذا انحصرت بين لاعب والحائط، اللاعب هو اللي ينزاح
+    final mouth = (bx - 0.5).abs() < gw - rb * 0.3;
+    bx = bx.clamp(rb, 1 - rb).toDouble();
+    if (!mouth) by = by.clamp(rb, h - rb).toDouble();
+    for (var p = 0; p < players; p++) {
+      if (out[p]) continue;
+      final dx = px[p] - bx, dy = py[p] - by;
+      final d = math.sqrt(dx * dx + dy * dy);
+      const minD = rp + rb;
+      if (d < minD) {
+        final nx = d > 0.0001 ? dx / d : 0.0, ny = d > 0.0001 ? dy / d : 1.0;
+        px[p] = cx(bx + nx * minD);
+        py[p] = cy(by + ny * minD);
+      }
+    }
+    // الكرة محصورة بالحائط أو الزاوية 1.5 ثانية (ما تتحرك من مكانها): ترجع شوية صوب النص
+    final edge = bx < 0.15 || bx > 0.85 || by < 0.15 || by > h - 0.15;
+    if (edge && (bx - _ax).abs() + (by - _ay).abs() < 0.04) {
+      _stuck += sdt;
+    } else {
+      _stuck = 0;
+      _ax = bx;
+      _ay = by;
+    }
+    if (_stuck > 1.5) {
+      _stuck = 0;
+      final dx = 0.5 - bx, dy = h / 2 - by;
+      final d = math.sqrt(dx * dx + dy * dy);
+      bx += dx / d * 0.12;
+      by += dy / d * 0.12;
+      bvx = dx / d * 0.8;
+      bvy = dy / d * 0.8;
+      emit('wall');
     }
     final sp = math.sqrt(bvx * bvx + bvy * bvy);
     if (sp > maxSpeed) {

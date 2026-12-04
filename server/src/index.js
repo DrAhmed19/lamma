@@ -40,15 +40,15 @@ const SAVE_EVERY_MS = 10000;
 const EMOJIS = 12; // عدد التفاعلات (القائمة بالتطبيق)
 
 /// أكثر عدد لاعبين لكل لعبة
-const GAME_MAX = { xo: 2, connect4: 2, tug: 2, hockey: 2, pigeon: 4, reaction: 4, quiz: 4, muhaibes: 8, domino: 4, whois: 8, spy: 8, hazura: 8, draw: 8 };
+const GAME_MAX = { xo: 2, connect4: 2, tug: 2, hockey: 2, pigeon: 4, reaction: 4, quiz: 4, muhaibes: 8, domino: 4, whois: 8, spy: 8, hazura: 8, draw: 8, soccer: 4, memory: 4, math: 8 };
 /// أقل عدد لاعبين (الباقي 2)
 const GAME_MIN = { muhaibes: 4, whois: 3, spy: 3, hazura: 4, draw: 3 };
 /// ألعاب ما تنلعب ويا الغرباء (اللعب السريع)
 const NO_QUICK = new Set(["muhaibes", "whois", "spy", "hazura", "draw"]);
 /// ألعاب تنلعب بأعداد معينة بس (الدومينو: 2 أو 4)
-const GAME_COUNTS = { domino: [2, 4] };
+const GAME_COUNTS = { domino: [2, 4], soccer: [2, 4] };
 /// أكثر عدد باللعب السريع ويا الغرباء (الدومينو: لاعبين بس)
-const QUICK_MAX = { domino: 2 };
+const QUICK_MAX = { domino: 2, soccer: 2 };
 const quickMax = (g) => QUICK_MAX[g] ?? GAME_MAX[g];
 const gameFits = (g, n) =>
   (GAME_MAX[g] ?? 0) >= n && (GAME_MIN[g] ?? 2) <= n && (!GAME_COUNTS[g] || GAME_COUNTS[g].includes(n));

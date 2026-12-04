@@ -34,6 +34,7 @@ Map<String, dynamic> randomInput(String id, GameModel m, math.Random r, int p) {
     case 'tug':
     case 'reaction':
       return {'m': 'tap'};
+    case 'soccer':
     case 'hockey':
       return r.nextBool() ? {'m': 'pad', 'x': r.nextDouble() * 1.2 - 0.1, 'y': r.nextDouble() * 1.2 - 0.1} : {'m': 'rel'};
     case 'pigeon':
@@ -50,6 +51,10 @@ Map<String, dynamic> randomInput(String id, GameModel m, math.Random r, int p) {
       return {'a': 'play', 't': hand[r.nextInt(hand.length)], 's': r.nextBool() ? 'l' : 'r'};
     case 'whois':
       return {'a': 'vote', 't': r.nextInt(m.players)};
+    case 'math':
+      return {'m': 'ans', 'a': r.nextInt(6) - 1};
+    case 'memory':
+      return {'a': 'flip', 'i': r.nextInt(70) - 2};
     case 'draw':
       final k = r.nextInt(8);
       if (k == 0) return {'a': 'pick', 'i': r.nextInt(4) - 1};
