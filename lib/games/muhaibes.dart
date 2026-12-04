@@ -228,6 +228,8 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
               ),
             ),
           if (ready) NetBanner(session: session, players: m.players),
+          if (ready && m.phase == 'reveal' && !m.over && m.lastTeam >= 0 && !showHelp)
+            Positioned.fill(child: IgnorePointer(child: Center(child: _RevealCard(key: ValueKey(revealAt), m: m, myTeam: me >= 0 ? myTeam : -1)))),
           if (ready && showHelp)
             Positioned.fill(
               child: _HowTo(onClose: () {
@@ -513,6 +515,61 @@ class _MuhaibesState extends LoopState<MuhaibesGame> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+/// بطاقة الكشف بنص الشاشة: تنط، بيها المحبس (أو علامة الخطأ)، وكم نقطة ولمن
+class _RevealCard extends StatelessWidget {
+  const _RevealCard({super.key, required this.m, required this.myTeam});
+  final MuhaibesModel m;
+  final int myTeam;
+
+  @override
+  Widget build(BuildContext context) {
+    final team = m.lastTeam;
+    final c = _teamColors[team];
+    final bat = m.lastAct == 'bat';
+    final good = bat && team != m.holding;
+    final title = bat ? (good ? 'بات صحيحة!' : 'بات خاطئة!') : 'طلع المحبس!';
+    final who = team == myTeam ? 'لفريقك' : 'لـ${_teamNames[team]}';
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.elasticOut,
+      builder: (context, t, child) => Transform.scale(scale: 0.4 + 0.6 * t, child: Opacity(opacity: t.clamp(0.0, 1.0), child: child)),
+      child: Container(
+        width: 230,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: c, width: 4),
+          boxShadow: [BoxShadow(color: darken(c, 0.4), offset: const Offset(0, 6)), BoxShadow(color: alpha(Colors.black, 0.3), blurRadius: 18, offset: const Offset(0, 8))],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 64,
+              width: 64,
+              child: bat && !good
+                  ? const Icon(Icons.close_rounded, size: 64, color: Color(0xFFFF4D6A))
+                  : const CustomPaint(painter: _RingIcon()),
+            ),
+            const SizedBox(height: 4),
+            Text(title, textAlign: TextAlign.center, style: display(26, color: L.ink)),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(14)),
+              child: Text('+${m.lastPts} $who', style: body(16, weight: FontWeight.w800, color: Colors.white)),
+            ),
+            const SizedBox(height: 6),
+            Text(team == m.holding ? 'المحبس يبقى معهم' : 'المحبس ينتقل إليهم', style: body(12.5, color: L.muted)),
+          ],
+        ),
+      ),
     );
   }
 }
